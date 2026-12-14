@@ -40,7 +40,7 @@ void yp4_dev_start_keys(void);
 /* Main build: start the thread that returns to the host when due, and
  * the key script */
 void yp4_dev_start_watch(void);
-#endif
+
 /* PCM driver counters, for the tone test */
 struct yp4_pcm_stats {
     bool ready;             /* the codec came up */
@@ -48,11 +48,17 @@ struct yp4_pcm_stats {
     unsigned irqs, chunks;
     unsigned long bytes;
     unsigned no_done;       /* IRQs without the done event */
+    unsigned starts;        /* playback (re)starts from the PCM core */
+    unsigned dry;           /* the PCM core had nothing more: playback stops */
+    uint32_t last_start, last_audio_us; /* the running transfer */
+    long late_max;          /* latest start past the last transfer's audio, us */
+    unsigned gaps;          /* starts over 0.5 ms late */
     unsigned long callback_max; /* longest PCM core callback, us */
     unsigned long start_max;    /* longest transfer start, us */
     unsigned long handler_total; /* all handler time, us */
     unsigned long handler_max;  /* longest handler, us */
 };
 const struct yp4_pcm_stats *yp4_pcm_stats(void);
+#endif
 
 #endif

@@ -13,6 +13,7 @@
 #define YP4_DEV
 #ifdef YP4_DEV
 #define HAVE_DEVLOG
+#define HAVE_DEV_SHELL          /* apps/dev_shell.c: run settings (play=, ls=, ...) */
 #define DEV_CARD_DIR "/yp4dev"  /* the dev shell's files on the card */
 #define DEV_KEYS_MENU_BACK      /* key scripts: M and B */
 #endif
@@ -27,6 +28,10 @@
 /* Codecs and plugins share one arena under the dev block (app.lds). */
 #define CODEC_SIZE (128 * 1024)
 #define PLUGIN_BUFFER_SIZE CODEC_SIZE
+/* The PCM ring: by default one second of audio (176 KB at 44.1 kHz), more
+ * than the whole audio buffer (175 KB free with the default theme); 32 KiB,
+ * as the YP3, leaves the rest for file data */
+#define TARGET_PCM_BUFFER_SIZE (32 * 1024)
 #define HAVE_SHARED_CODEC_PLUGIN_BUFFER
 /* Codecs and plugins must come from this exact build (apps.make) */
 #define HAVE_EXACT_MODULE_API

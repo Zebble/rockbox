@@ -12,6 +12,7 @@
 #include "pcm.h"
 #include "pcm-internal.h"
 #include "flash-sl6806.h"
+#include "core_alloc.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -115,6 +116,17 @@ void yp4_dev_start_keys(void)
  * asked for it (the bring-up image checks in its own loop) */
 static long watch_stack[DEFAULT_STACK_SIZE / sizeof(long)];
 
+static void heap_log(void)
+{
+    char line[64];
+    int n = core_get_num_blocks();
+    dev_log("heap: %d blocks, %lu free, %lu allocatable", n,
+            (unsigned long)core_available(), (unsigned long)core_allocatable());
+    for (int i = 0; i < n; i++)
+        if (core_print_block_at(i, line, sizeof line))
+            dev_log("  %s", line);
+}
+
 /* A loop that runs from flash: sums and peaks over a RAM array */
 static int16_t bench_buf[2048];
 
@@ -217,6 +229,22 @@ static void watch_thread(void)
         disable_irq();
         yp4_reboot();
     }
+    /* pcm=SECONDS: the PCM driver's counters every 2 s for that long */
+    if (dev_config("pcm", v, sizeof v))
+        for (int t = 0; t < atoi(v); t += 2) {
+            sleep(2 * HZ);
+            const struct yp4_pcm_stats *st = yp4_pcm_stats();
+            dev_log("pcm: %u starts, %u dry, %u irqs, %lu bytes, handler up to %lu us,"
+                    " %u gaps, latest start %ld us late", st->starts, st->dry, st->irqs,
+                    st->bytes, st->handler_max, st->gaps, st->late_max);
+        }
+
+    /* heap=SECONDS: the heap's blocks after that long */
+    if (dev_config("heap", v, sizeof v)) {
+        sleep(atoi(v) * HZ);
+        heap_log();
+    }
+
     /* xip=bench: code from flash, with the block in front of the window
      * off and then on */
     if (dev_config("xip", v, sizeof v) && !strcmp(v, "bench"))

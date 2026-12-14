@@ -406,6 +406,12 @@ section match the SL6801's; the data path does not.
   model; whether the YP4 has a speaker is unchecked.
 - MEASURED 2026-12-15: a 1 kHz tone at 44.1 kHz plays clean on the headphones (by ear), 101 transfers/s
   of 1764 bytes; the IRQ handler takes 0.18 ms.
+- MEASURED 2026-12-15: a 24-bit FLAC from the card plays clean (by ear) for a minute: no PCM starvation,
+  each transfer starts at most 68 us after the last one's audio ends. The driver copies each chunk into
+  its own pair of 2 KiB bounce buffers first: the PCM core may reuse a buffer as soon as it is asked for
+  the next, and the next is needed while the codec still reads the current (without the copy: noise).
+- Memory: the PCM ring must be set (TARGET_PCM_BUFFER_SIZE 32 KiB); the default (one second, 176 KB)
+  is more than the 175 KB the audio buffer gets with the default theme.
 - Code speed from XIP flash: a loop over 882 samples took 5.7 ms (about 400 cycles per sample at
   64 MHz) with the codec idle; 169 us once the flash cache is on (Flash cache, below).
 

@@ -96,7 +96,9 @@
       card's root it gives the default 18 px font (checked 2026-12-14).
 - [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
 - [x] Audio driver: 44.1 kHz to the headphones, clean 1 kHz tone (2026-12-15)
-- [ ] Audio: hardware volume (C+0x138 step size), other rates, jack detect / speaker, a music file
+- [x] Music from the card plays clean (24-bit FLAC, 2026-12-15)
+- [ ] Audio: hardware volume (C+0x138 step size), other rates (48 kHz family), jack detect / speaker
+- [ ] Memory: 175 KB for audio with the default theme; check longer tracks, MP3, track changes
 - [x] Flash read cache at 0x30000800: on at reset, 36x faster code from flash (2026-12-15)
 - [ ] USB, user timer, debug screens
 - [x] Rounded display corners measured (2026-12-14): radius ~60-64 px, no column offset

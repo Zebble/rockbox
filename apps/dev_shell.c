@@ -185,7 +185,9 @@ static void sdlog_flush(void)
     close(fd);
 }
 
-static long monitor_stack[DEFAULT_STACK_SIZE / sizeof(long)];
+/* twice the default: dev_log's line and vsnprintf, plus an exception
+ * frame, overflow 1 KiB on Cortex-M (measured on the YP4) */
+static long monitor_stack[2 * DEFAULT_STACK_SIZE / sizeof(long)];
 static int monitor_seconds;
 
 static void monitor_thread(void)
@@ -1997,6 +1999,8 @@ void dev_boot(void)
     if (dev_config("ls", v, sizeof v))
         for (char *d = strtok_r(v, ",", &save); d; d = strtok_r(NULL, ",", &save))
             list_dir(d);
+#ifdef USB_ENABLE_SERIAL
+    /* the shell's commands exist only with the serial shell */
     if (dev_config("sdtest", v, sizeof v))
         sh_sdtest(v);
     if (dev_config("sh", v, sizeof v))
@@ -2014,6 +2018,7 @@ void dev_boot(void)
             else if (!sh_run(c, arg))
                 dev_log("sh: err %s", c);
         }
+#endif
     if (dev_config("poweroff", v, sizeof v)) {
         dev_poweroff_dry = strcmp(v, "real") != 0;
         sleep(3 * HZ);

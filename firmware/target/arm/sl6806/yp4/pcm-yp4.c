@@ -3,6 +3,7 @@
  * each transfer from RAM by itself (codec-sl6806.c); its "transfer done"
  * event (measured ~0.8 ms before the last sample plays) queues the next
  * chunk from IRQ 30. Volume is in software (pcm_sw_volume). */
+#include <string.h>
 #include "config.h"
 #include "system.h"
 #include "kernel.h"
@@ -14,8 +15,13 @@
 #include "dev-yp4.h"
 #endif
 
-/* One transfer at most: stop then halts within ~46 ms of stale audio */
-#define CHUNK_BYTES 8192u
+/* Bounce buffers: the codec plays one while the other is filled. The PCM
+ * core may reuse a buffer as soon as it is asked for the next one, and the
+ * next one is needed before the codec has finished reading the current;
+ * so each piece is copied out first. 11.6 ms of audio each. */
+#define CHUNK_BYTES 2048u
+static uint32_t bounce[2][CHUNK_BYTES / 4];
+static unsigned fill;           /* the bounce buffer prepare_next fills */
 
 static const unsigned long frequencies[] = { SAMPR_44 };
 static uint32_t silence[4];
@@ -42,9 +48,10 @@ static void nvic_codec(bool on)
     *(volatile uint32_t *)reg = bit;
 }
 
-/* The chunk after the running one, made ready while the running one plays
- * so that "done" starts it at once: the PCM core's callback (software
- * volume included) then runs while audio plays, not in the gap */
+/* The chunk after the running one, copied into the free bounce buffer
+ * while the running one plays, so that "done" starts it at once: the PCM
+ * core's callback (software volume included) then runs while audio plays,
+ * not in the gap */
 static const uint8_t *pend;
 static size_t pend_bytes;       /* 0: nothing more to play */
 
@@ -63,14 +70,20 @@ static void prepare_next(void)
         if (spent > stats.callback_max)
             stats.callback_max = spent;
 #endif
-        if (!more)
+        if (!more) {
+#ifdef YP4_DEV
+            stats.dry++;
+#endif
             return;
+        }
         next = addr;
         remaining = size & ~3u;
         pcm_play_dma_status_callback(PCM_DMAST_STARTED);
     }
-    pend = next;
+    pend = (const uint8_t *)bounce[fill];
     pend_bytes = MIN(remaining, CHUNK_BYTES);
+    memcpy(bounce[fill], next, pend_bytes);
+    fill ^= 1;
     next += pend_bytes;
     remaining -= pend_bytes;
 }
@@ -88,6 +101,16 @@ static void start_next(void)
 #endif
 #ifdef YP4_DEV
     uint32_t t = sl6806_usec();
+    /* this start past the end of the last transfer's audio: a gap */
+    if (stats.last_start) {
+        long late = (long)(t - stats.last_start) - (long)stats.last_audio_us;
+        if (late > stats.late_max)
+            stats.late_max = late;
+        if (late > 500)
+            stats.gaps++;
+    }
+    stats.last_start = t;
+    stats.last_audio_us = pend_bytes / 4 * 1000000ull / 44100;
 #endif
     sl6806_codec_start(pend, pend_bytes);
 #ifdef YP4_DEV
@@ -167,6 +190,10 @@ static void sink_play(const void *addr, size_t size)
 {
     if (!ready)
         return;
+#ifdef YP4_DEV
+    stats.starts++;
+    stats.last_start = 0;
+#endif
     int old = disable_irq_save();
     next = addr;
     remaining = size & ~3u;

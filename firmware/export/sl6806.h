@@ -36,6 +36,26 @@
 #define SL6806_MUX_GPIO_OUT 1
 #define SL6806_MUX_ANALOG   0xf
 
+/* Serial flash controller (SFC); the window maps flash offset X at
+ * 0xc00000 + X while SFC_WINDOW_ON is set */
+#define SL6806_SFC_STATUS  0x3000000c   /* bit 1: command done, write 1 to clear */
+#define SL6806_SFC_DONE    (1u << 1)
+#define SL6806_SFC_CMD     0x30000010   /* command word; bit 31 starts it */
+#define SL6806_SFC_LEN     0x30000014   /* data bytes - 1 */
+#define SL6806_SFC_ADDR    0x30000018   /* flash address */
+#define SL6806_SFC_BUF     0x3000001c   /* SRAM data buffer */
+#define SL6806_SFC_WINDOW  0x30000020   /* window read command word */
+#define SL6806_SFC_WINDOW_ON (1u << 25)
+#define SL6806_SFC_READ_QUAD 0x00a6bdebu /* 0xeb, 4 lines, 6 dummy cycles */
+#define SL6806_SFC_TIMING  0x30000024   /* 0x30: window serves all 4 MiB
+                                           (meaning unknown, measured) */
+#define SL6806_CLK_SFC     0x400800a0   /* bit 0 on, [5:4] source, [11:8] divider - 1 */
+#define SL6806_CLK_SFC_ON  (1u << 0)
+#define SL6806_CLK_SFC_SRC (3u << 4)
+#define SL6806_CLK_SFC_SRC_PLL1 (3u << 4) /* PLL1: 192 MHz in ROM USB */
+#define SL6806_CLK_SFC_DIV (0xfu << 8)
+#define SL6806_SFC_PLL_DIV 4            /* 48 MHz; 64 MHz misreads (measured) */
+
 /* Clock control */
 #define SL6806_CLK_LCD_A   0x40080064   /* bit 15: LCDC (GUESS: gate) */
 #define SL6806_CLK_LCD_B   0x40080074   /* bit 15: LCDC (GUESS: reset) */

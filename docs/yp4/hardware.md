@@ -96,6 +96,8 @@ flash 0x60). CONFIRMED = the analyst saw the read/compare; LIKELY = inferred.
   that does not bring up ROM USB (e.g. after a hang), keep holding M and
   also press and hold Centre (the PMU power key): it then comes up. LIKELY
   the power key forces a power-on/reset while M selects download.
+  Most reliable (user, 2026-12-14): with USB plugged in, hold M + Centre
+  and press the reset pin; it comes up every time.
 - **The M + USB download entry is in the boot ROM**, so no flash write can
   remove it. At reset the ROM reads pads 1.9 and 5.5 (pulled, code 8, LIKELY
   pull-up), after ~1 ms; either low = strap asserted (active low). CONFIRMED
@@ -487,6 +489,34 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
   stock bootloader writes 0x30 there before jumping to FIRM (xip-facts Q8);
   FIRM writes 0x50. What the field means is unknown (not a sample delay:
   low addresses read right either way).
+- MEASURED window speed (bring-up image, CRC of 256 KiB at 0xc20000): single
+  0x03 (0x02a09503, clock 0x400800a0 = 0x101): 1.60 s = 164 KB/s, correct.
+  Quad 0xeb (0x02a6bdeb, as stock): 0.81 s but WRONG data (0x33333333
+  patterns: IO2/IO3 read high; QE not set or pads not muxed). Back to
+  single: correct again. No flash status write made.
+- MEASURED: flash chip JEDEC ID 0x166085 (4 MiB), status 1 = 0, status 2 = 0
+  (QE clear), read by the controller's indirect commands (xip-facts Q9). The
+  ROM init leaves pads 0.4/0.5 on function 15 (0x40081000 = 0x00ff2222);
+  stock sets 0x00222222 before quad. With the pads set and QE still clear,
+  quad 0xeb reads all 0xFF. The flash clock after init is the 24 MHz
+  crystal / 2 = 12 MHz (stock: 384 MHz / 6 = 64 MHz for quad).
+- **MEASURED: quad reads at 48 MHz** (flash-sl6806.c, at reset from SRAM):
+  pads 0.0-0.5 to function 2 (0x40081000 low 24 bits = 0x222222); QE set
+  (WREN, poll SR1 WEL, WRSR 0x01 with SR1 and SR2 = 0x02, poll SR2 bit 1);
+  window off; divider 4 while the source is still the crystal; then source
+  field 3 (PLL1, 192 MHz in ROM USB) with the clock left on; a status read
+  answers; window = 0x02a6bdeb. 64 KiB CRC from the window: 202 ms quad at
+  12 MHz, 112 ms at 24, 67 ms at 48 (single-line 12 MHz: ~400 ms).
+- MEASURED: QE does not survive power-off on this chip (reads 0 after a
+  replug; the write completes in 4 us): set it every boot, as stock does.
+- MEASURED: 64 MHz (PLL1 / 3) misreads in quad with SFC+0x24 = 0x30, 0x40
+  or 0x50. Stock also sets SFC+0x00 = 0x41 there: not tried.
+- MEASURED: switching the source with the clock gated (bit 0 clear) or with
+  the window on stalls the bus; so does source field 1 (clock id 8, off
+  after the ROM's PLL set-up).
+- MEASURED: after a replug the controller is off (its registers and
+  0x400800a0 read 0): any window read or command stalls the bus. `arb yp4
+  run` therefore always sends the ROM's `init` before launching.
 - Gate 0x22 and 0x40000024 bit 1 (written by FIRM before its first high
   fetch) changed the wrong values read at 0xc20000 but did not fix them.
 - MEASURED: our own set-up from ROM USB state (divider 16, 0x30000204 bit 8,

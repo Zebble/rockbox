@@ -83,7 +83,11 @@
       overwritten with the user's OK), data in SRAM; heap 387 KiB. `arb yp4 run` writes the
       changed sectors (~11 s for all 92) and the ROM's `init` turns the window on; crt0 sets
       SFC+0x24 = 0x30 from SRAM so the window serves above 128 KiB. Files opens and lists the card.
-- [ ] Flash speed: single-line 0x03 reads; stock runs quad 0xeb at 64 MHz (xip-facts Q3)
+- [x] Flash speed (2026-12-14): quad 0xeb at 48 MHz, set at reset from SRAM (flash-sl6806.c);
+      window reads ~6x the single-line 12 MHz rate
+- [ ] Flash at 64 MHz (stock's): misreads with SFC+0x24 = 0x30/0x40/0x50; try SFC+0x00 = 0x41
+- [ ] Flash set-up assumes ROM USB clocks (PLL1 192 MHz); a stock-bootloader boot needs its own
+- [ ] SRAM cache block at 0x30000800 (xip-facts Q9): stock enables it; untried
 - [ ] Boot without USB: header + stub in the FIRM slot for the stock bootloader (xip-facts Q4)
 - [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
 - [ ] Audio driver (now a silent sink that keeps playback timing), USB, user timer, debug screens

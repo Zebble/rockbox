@@ -134,6 +134,42 @@ static void sd_write_check(void)
     printf("SD write: %s", bad == 0 && rrc == 0 ? "ok" : "FAILED");
 }
 
+/* flash=id: the flash chip's ID and status, by controller commands */
+static uint32_t sfc_buf[2];
+
+/* One controller command; LEN data bytes (0: none) to or from sfc_buf */
+static bool sfc_cmd(uint32_t cmd, unsigned len)
+{
+    int old = disable_irq_save();
+    if (len)
+        REG(0x30000014) = len - 1;
+    REG(0x30000018) = 0;
+    REG(0x3000001c) = (uint32_t)sfc_buf;
+    REG(0x30000010) = cmd | 0x80000000u;
+    uint32_t t0 = dev_usec();
+    while (!(REG(0x3000000c) & 2u) && dev_usec() - t0 < 10000)
+        ;
+    bool done = REG(0x3000000c) & 2u;
+    REG(0x3000000c) = 2u;
+    restore_irq(old);
+    return done;
+}
+
+static uint32_t sfc_read(uint32_t cmd, unsigned len)
+{
+    sfc_buf[0] = 0;
+    return sfc_cmd(cmd, len) ? sfc_buf[0] : 0xffffffffu;
+}
+
+#define SFC_RDID  0x00e0859fu
+#define SFC_RDSR1 0x00e08505u
+#define SFC_RDSR2 0x00e08535u
+
+static void flash_pads(void)
+{
+    REG(0x40081000) = (REG(0x40081000) & 0xff000000u) | 0x00222222u;
+}
+
 void main(void) NORETURN_ATTR;
 void main(void)
 {
@@ -165,8 +201,7 @@ void main(void)
         sd_write_check();
 
     /* flash=read: the window as the host's `init` left it: its register and
-     * the first words of the flashed image. flashcall=ADDR (hex): call the
-     * function there (one that only returns), to test running from flash. */
+     * the first words of the flashed image. */
     if (dev_config("flash", v, sizeof v) && !strcmp(v, "read")) {
         dev_log("flash: window reg %08lx clk %08lx",
                 (unsigned long)REG(0x30000020), (unsigned long)REG(0x400800a0));
@@ -174,55 +209,16 @@ void main(void)
         dev_log("flash: c20000 %08lx %08lx %08lx %08lx", (unsigned long)w[0],
                 (unsigned long)w[1], (unsigned long)w[2], (unsigned long)w[3]);
     }
-    /* flash=widen: the two writes stock makes before its first fetch above
-     * flash 0x20000 (xip-facts.md Q7), one at a time, reading 0xc20000 after
-     * each */
-    if (dev_config("flash", v, sizeof v) && !strcmp(v, "widen")) {
-        const volatile uint32_t *w = (const volatile uint32_t *)0x00c20000;
-        dev_log("widen: 40000024 %08lx gates %08lx/%08lx, c20000 %08lx",
-                (unsigned long)REG(0x40000024), (unsigned long)REG(0x40080074),
-                (unsigned long)REG(0x40080064), (unsigned long)w[0]);
-        REG(0x40080074) |= 1u << 2;
-        REG(0x40080064) |= 1u << 2;
-        uint32_t t0 = dev_usec();
-        while (!(REG(0x40080064) & (1u << 2)) && dev_usec() - t0 < 100000)
-            ;
-        dev_log("widen: gate 0x22 on (%08lx), c20000 %08lx",
-                (unsigned long)REG(0x40080064), (unsigned long)w[0]);
-        REG(0x40000024) &= ~(1u << 1);
-        dev_log("widen: 40000024 bit 1 clear (%08lx), c20000 %08lx %08lx",
-                (unsigned long)REG(0x40000024), (unsigned long)w[0], (unsigned long)w[1]);
+    /* flash=id: the chip's ID and status registers (reads only), after
+     * routing pads 0.0-0.5 to the flash controller */
+    if (dev_config("flash", v, sizeof v) && !strcmp(v, "id")) {
+        flash_pads();
+        dev_log("id: %06lx sr1 %02lx sr2 %02lx",
+                (unsigned long)sfc_read(SFC_RDID, 3),
+                (unsigned long)sfc_read(SFC_RDSR1, 1),
+                (unsigned long)sfc_read(SFC_RDSR2, 1));
     }
-    /* flash=sweep: the controller's clock divider and SFC+0x24 (a sampling
-     * delay?) against window reads of 0xc00000 (header) and 0xc20000 */
-    if (dev_config("flash", v, sizeof v) && !strcmp(v, "sweep")) {
-        static const uint8_t divs[] = { 2, 4, 8, 16 };
-        static const uint32_t timings[] = { 0, 0x30 };
-        const volatile uint32_t *lo = (const volatile uint32_t *)0x00c00000;
-        const volatile uint32_t *hi = (const volatile uint32_t *)0x00c20000;
-        for (unsigned d = 0; d < ARRAYLEN(divs); d++)
-            for (unsigned t = 0; t < ARRAYLEN(timings); t++) {
-                int old = disable_irq_save();
-                REG(0x400800a0) &= ~1u;
-                REG(0x400800a0) = (REG(0x400800a0) & ~(0xfu << 8)) |
-                                  ((uint32_t)(divs[d] - 1) << 8);
-                REG(0x400800a0) |= 1u;
-                REG(0x30000024) = timings[t];
-                __asm__ volatile ("dsb\n isb" ::: "memory");
-                uint32_t l = lo[0], h0 = hi[0], h1 = hi[1];
-                restore_irq(old);
-                dev_log("sweep div %u timing %02lx: c00000 %08lx c20000 %08lx %08lx",
-                        divs[d], (unsigned long)timings[t], (unsigned long)l,
-                        (unsigned long)h0, (unsigned long)h1);
-            }
-    }
-    char a[12];
-    if (dev_config("flashcall", a, sizeof a)) {
-        uint32_t addr = strtoul(a, NULL, 16) | 1;
-        dev_log("flashcall %08lx", (unsigned long)addr);
-        ((void (*)(void))addr)();
-        dev_log("flashcall: returned");
-    }
+
 
     /* crash=fault: an undefined instruction, to test the fault handler's
      * log and return to the host (system-sl6806.c) */

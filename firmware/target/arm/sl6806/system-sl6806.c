@@ -55,14 +55,42 @@ static void clocks_init(void)
         REG(SL6806_CLK_ENA_60 + 4 * i) |= gates[i];
 }
 
+/* The CPU at 192 MHz in ROM USB too, as after the stock bootloader: there
+ * PLL1 runs at 192 MHz and clock 3 divides it by 3, so clock 3 goes to /1
+ * (PLL1, the flash clock and the AHB clock are left as they are). The
+ * level-1 settings first, as the bootloader writes them before raising the
+ * clock (clock-facts Q4). From SRAM, IRQs off. */
+__attribute__((section(".icode.cpu_clock")))
+static void cpu_full_speed(void)
+{
+    uint32_t core = REG(SL6806_CLK_CORE);
+    /* only the ROM USB state: clock 3 from PLL1 at 192 MHz, /3 */
+    if (REG(SL6806_PLL1) != 0xd0010802u || (core & 3) != 1 ||
+        (core & SL6806_CLK_CORE_DIV) != (2u << 2))
+        return;
+    int old = disable_irq_save();
+    REG(SL6806_MEM_TIMING) = (REG(SL6806_MEM_TIMING) & 0xf8f8f8f8u & ~0x00b800b8u) |
+                             0x04830483u;
+    REG(SL6806_MEM_TIMING2) = (REG(SL6806_MEM_TIMING2) & ~0x1fu) | 0x13u;
+    REG(SL6806_CLK_CORE) = core & ~SL6806_CLK_CORE_DIV;
+    for (volatile int i = 0; i < 15; i++)
+        ;
+    while (REG(SL6806_CLK_CORE) & SL6806_CLK_CORE_BUSY)
+        ;
+    restore_irq(old);
+}
+
 void system_init(void)
 {
     clocks_init();
+    cpu_full_speed();
     cpu_hz = measure_cpu_hz();
 #ifdef YP4_DEV
     yp4_dev_init();     /* the run config and the log ring (dev-yp4.c) */
-    dev_log("cpu %lu kHz, pll1 %08lx, sfc clock %08lx", (unsigned long)(cpu_hz / 1000),
-            (unsigned long)REG(SL6806_PLL1), (unsigned long)REG(SL6806_CLK_SFC));
+    dev_log("cpu %lu kHz, pll1 %08lx, sfc clock %08lx, core clock %08lx, ahb %08lx",
+            (unsigned long)(cpu_hz / 1000), (unsigned long)REG(SL6806_PLL1),
+            (unsigned long)REG(SL6806_CLK_SFC), (unsigned long)REG(SL6806_CLK_CORE),
+            (unsigned long)REG(0x40080048));
 #endif
 }
 

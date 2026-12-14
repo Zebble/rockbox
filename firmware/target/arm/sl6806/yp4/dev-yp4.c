@@ -5,6 +5,7 @@
 #include "system.h"
 #include "kernel.h"
 #include "thread.h"
+#include "../kernel/thread-internal.h"
 #include "panic.h"
 #include "devlog.h"
 #include "dev-yp4.h"
@@ -13,6 +14,7 @@
 #include "pcm-internal.h"
 #include "flash-sl6806.h"
 #include "core_alloc.h"
+#include "lcd.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -115,6 +117,49 @@ void yp4_dev_start_keys(void)
 /* The main build: back to the host when the run's time is up or the log
  * asked for it (the bring-up image checks in its own loop) */
 static long watch_stack[DEFAULT_STACK_SIZE / sizeof(long)];
+
+/* CPU time per thread: switch_thread() charges the time since its last
+ * call to the thread it leaves (slot MAXTHREADS: the scheduler and idle);
+ * interrupts count for the thread they interrupted */
+unsigned long yp4_idle_us;
+static unsigned long thread_us[MAXTHREADS + 1], account_t0;
+/* each thread's longest run without yielding, and when (ms since boot) */
+static unsigned long slice_max[MAXTHREADS + 1], slice_at[MAXTHREADS + 1];
+
+void thread_cpu_account(int slot)
+{
+    unsigned long now = sl6806_usec(), d = now - account_t0;
+    int i = slot < 0 ? MAXTHREADS : slot;
+    thread_us[i] += d;
+    if (slot >= 0 && d > slice_max[i]) {
+        slice_max[i] = d;
+        slice_at[i] = now / 1000;
+    }
+    account_t0 = now;
+}
+
+/* Each thread's share of the next SECS seconds (0.5% or more) */
+static void load_log(int secs)
+{
+    static unsigned long before[MAXTHREADS + 1];
+    unsigned long i0 = yp4_idle_us, t0 = sl6806_usec();
+    memcpy(before, thread_us, sizeof before);
+    memset(slice_max, 0, sizeof slice_max);
+    sleep(secs * HZ);
+    unsigned long all = sl6806_usec() - t0, idle = yp4_idle_us - i0;
+    dev_log("load %lu ms: idle %lu.%lu%%", all / 1000, idle * 100 / all,
+            idle * 1000 / all % 10);
+    for (int i = 0; i <= MAXTHREADS; i++) {
+        unsigned long us = thread_us[i] - before[i];
+        if (i == MAXTHREADS)
+            us -= idle;
+        if (us * 200 < all)
+            continue;
+        const char *name = i == MAXTHREADS ? "(scheduler)" : __thread_slot_entry(i)->name;
+        dev_log("  %-12s %2lu.%lu%%, longest run %lu us at %lu ms", name ? name : "?",
+                us * 100 / all, us * 1000 / all % 10, slice_max[i], slice_at[i]);
+    }
+}
 
 static void heap_log(void)
 {
@@ -239,6 +284,12 @@ static void watch_thread(void)
                     st->bytes, st->handler_max, st->gaps, st->late_max);
         }
 
+    /* load=SECONDS: CPU share per thread over that long, after 8 s */
+    if (dev_config("load", v, sizeof v)) {
+        sleep(8 * HZ);
+        load_log(atoi(v));
+    }
+
     /* heap=SECONDS: the heap's blocks after that long */
     if (dev_config("heap", v, sizeof v)) {
         sleep(atoi(v) * HZ);
@@ -249,6 +300,15 @@ static void watch_thread(void)
      * off and then on */
     if (dev_config("xip", v, sizeof v) && !strcmp(v, "bench"))
         xip_bench();
+
+    /* lcd=bench: time full-screen updates */
+    if (dev_config("lcd", v, sizeof v) && !strcmp(v, "bench")) {
+        sleep(3 * HZ);
+        uint32_t t = sl6806_usec();
+        for (int i = 0; i < 10; i++)
+            lcd_update();
+        dev_log("lcd: full update %lu us", (unsigned long)(sl6806_usec() - t) / 10);
+    }
 
     /* audio=tone: 1 kHz at -20 dBFS through the PCM path for 5 s */
     if (dev_config("audio", v, sizeof v) && !strcmp(v, "tone")) {

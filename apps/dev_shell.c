@@ -194,9 +194,12 @@ static void monitor_thread(void)
 {
     for (int t = 0; t < monitor_seconds; t += 2) {
         struct mp3entry *id3 = audio_current_track();
-        dev_log("tick=%ld batt=%dmV buttons=%x audio=%d elapsed=%lums",
+        dev_log("tick=%ld batt=%dmV buttons=%x audio=%d elapsed=%lums pcm %lu/%lu file %lu/%lu",
                 current_tick, battery_voltage(), button_status(), audio_status(),
-                id3 ? (unsigned long)id3->elapsed : 0);
+                id3 ? (unsigned long)id3->elapsed : 0,
+                (unsigned long)(pcmbuf_get_bufsize() - pcmbuf_free()),
+                (unsigned long)pcmbuf_get_bufsize(),
+                (unsigned long)buf_used(), (unsigned long)buf_length());
         sleep(2 * HZ);
     }
     thread_exit();

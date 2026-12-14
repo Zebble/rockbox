@@ -7,6 +7,7 @@
 #include "config.h"
 #include "system.h"
 #include "lcd.h"
+#include "kernel.h"
 #include "cpu.h"
 
 
@@ -81,6 +82,25 @@ static bool wait_status(uint32_t mask, uint32_t want)
             return true;
     lcd_failed = true;
     return false;
+}
+
+/* A frame's DMA: ~8 ms a 64 KiB chunk, which needs no CPU. From a thread
+ * with the scheduler running, let other threads run meanwhile (busy, Now
+ * Playing's redraws starved the codec: a 192 kHz FLAC underran with the
+ * UI thread at 67% of the CPU); else (boot, IRQs off, a panic) poll. */
+static bool wait_dma_done(void)
+{
+    bool can_yield = current_tick > 0 && irq_enabled() && get_interrupt_number() == 0;
+    uint32_t t0 = sl6806_usec();
+    while (!(REG(LCD_STATUS) & STATUS_DONE)) {
+        if (sl6806_usec() - t0 > 200000) {
+            lcd_failed = true;
+            return false;
+        }
+        if (can_yield)
+            yield();
+    }
+    return true;
 }
 
 static void transfer(uint32_t kind)
@@ -267,7 +287,7 @@ static void push_dma(const void *src, uint32_t bytes)
                        SL6806_DMA_CONTROL_ENABLE;
     REG(LCD_CTRL) |= CTRL_CHAIN;
     REG(LCD_CTRL) |= CTRL_START;
-    if (wait_status(STATUS_DONE, STATUS_DONE))
+    if (wait_dma_done())
         REG(LCD_STATUS) = STATUS_DONE;
     REG(DMA_STATUS) = REG(DMA_STATUS);
 }

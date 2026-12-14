@@ -69,6 +69,16 @@
 #define SL6806_PLL1        0x40080000   /* f = 48 MHz * M / N: [15:8] M, [3:0] N */
 #define SL6806_CLK_PLL_DIV 0x40080030   /* [4:6] clock enables, bit 5 = clock 8
                                            (the LCDC's source); 0x70 in ROM USB */
+#define SL6806_CLK_CORE    0x40080040   /* clock 3 (core root): [1:0] source
+                                           (1 = PLL1), [5:2] divider - 1,
+                                           [11:6] fraction, bit 31 busy;
+                                           clock 4 (CPU0): [14:12] divider - 1,
+                                           bit 30 busy */
+#define SL6806_CLK_CORE_DIV (0x3ffu << 2) /* clock 3 divider and fraction */
+#define SL6806_CLK_CORE_BUSY (1u << 31)
+#define SL6806_MEM_TIMING  0x40000004   /* level 1 (192 MHz): bytes 0/2 = 0x83,
+                                           bytes 1/3 [2:0] = 4 */
+#define SL6806_MEM_TIMING2 0x40000008   /* level 1: [4:0] = 0x13 */
 #define SL6806_CLK_ENA_70  0x40080070   /* clock gate pairs: 0x70/0x74/0x78 set */
 #define SL6806_CLK_ENA_60  0x40080060   /* first, then 0x60/0x64/0x68 */
 #define SL6806_CLK_LCD_A   0x40080064   /* bit 15: LCDC (GUESS: gate) */

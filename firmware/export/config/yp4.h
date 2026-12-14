@@ -16,6 +16,9 @@
 #define HAVE_DEV_SHELL          /* apps/dev_shell.c: run settings (play=, ls=, ...) */
 #define DEV_CARD_DIR "/yp4dev"  /* the dev shell's files on the card */
 #define DEV_KEYS_MENU_BACK      /* key scripts: M and B */
+/* CPU time per thread and in WFI, for the run setting load= (dev-yp4.c;
+ * core_sleep() in system-target.h) */
+#define HAVE_THREAD_CPU_ACCOUNTING
 #endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
 #define CPU_FREQ 64000000
@@ -32,6 +35,19 @@
  * than the whole audio buffer (175 KB free with the default theme); 32 KiB,
  * as the YP3, leaves the rest for file data */
 #define TARGET_PCM_BUFFER_SIZE (32 * 1024)
+/* With that ring, as the YP3: the codec commits 4 KiB pieces (with 8 KiB
+ * the ring holds up to a piece that can't play yet) and re-checks a full
+ * ring every tick, not every 50 ms. A 96 kHz FLAC played ~10% silence with
+ * the defaults and the CPU 75% idle (2026-12-14). */
+#define TARGET_PCMBUF_CHUNK_SIZE 4096u
+#define CODEC_PCMBUF_FULL_WAIT 1
+/* FLAC frames up to 8192 samples (common in hi-res files; the small-memory
+ * default is 4608): stereo buffers of 2 x 32 KiB in the 128 KiB codec arena */
+#define TARGET_FLAC_MAX_BLOCKSIZE 8192
+/* The file buffer hands a codec up to this much in one piece: a 24-bit
+ * stereo FLAC frame of 8192 samples is up to 48 KiB plus headers (the
+ * default 32 KiB stopped a 96 kHz track: "frame overran") */
+#define TARGET_GUARD_BUFSIZE (52 * 1024)
 #define HAVE_SHARED_CODEC_PLUGIN_BUFFER
 /* Codecs and plugins must come from this exact build (apps.make) */
 #define HAVE_EXACT_MODULE_API

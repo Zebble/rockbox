@@ -23,4 +23,17 @@ static inline uint32_t sl6806_usec(void)
 {
     return *(volatile uint32_t *)SL6806_COUNTER_LO;
 }
+
+#ifdef HAVE_THREAD_CPU_ACCOUNTING
+/* core_sleep() that also counts the time spent in WFI (dev-yp4.c, load=);
+ * system-arm-micro.h leaves it to the target */
+extern unsigned long yp4_idle_us;
+static inline void core_sleep(void)
+{
+    uint32_t t0 = sl6806_usec();
+    asm volatile ("wfi");
+    yp4_idle_us += sl6806_usec() - t0;
+    enable_irq();
+}
+#endif
 #endif

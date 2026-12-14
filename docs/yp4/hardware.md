@@ -1,0 +1,334 @@
+# YP4 (SmartLink SL6806): hardware facts
+
+**Triage verdict (2026-12-14): Rockbox fits, with more room than the YP3.**
+1 MiB SRAM (YP3: 512 KiB) + 4 MiB NOR run in place at 0xc00000, Cortex-M4F.
+
+NOT FROM A DATASHEET. Each entry says how it is known: measured, read from
+stock (address/string), or GUESS (and what it rests on).
+
+## Identity
+- Player: "YP4", white plastic, keys M / Back / d-pad, FM radio, Bluetooth. (seen)
+- Stock fw: yp4 v1.3.3, BT v1.0.1, SD v1.0.0; BT name "P20 Player_XXX" (suffix per device; this unit's kept off the repo). (stock UI)
+- SoC: SmartLink SL6806. (boot ROM inquiry/serial, smartlink_flash README)
+- USB: 301a:2800 in ROM download mode (hold M + plug USB) AND in card-reader
+  mode (inquiry `SSTLINK DDVICE 2.02`). Modes must be told apart by inquiry/
+  serial, never by ID alone. (measured / smartlink_flash README)
+- Boot ROM: SL6806 ROM routine table differs from SL6801 (memcpy 0xc8e vs
+  0xb2a, USB_DESC 0x800df8 vs 0x800de8). (smartlink_flash payload/sl6806_sys.h)
+
+## Flash
+- SPI NOR, 4 MiB, CPU window 0xc00000 (flash offset 0 = 0xc00000). Dumped
+  twice, sha256 match, backup off-machine; dump never published (PSMP holds
+  per-device Bluetooth settings). (measured)
+- Every check word below is CRC16-CCITT (poly 0x1021, init 0xFFFF, no
+  reflection), the same CRC the ROM's check_flash command computes. (computed
+  over the dump; all five matched)
+
+### Layout (read from stock dump, 2026-12-14)
+| Flash range | What | Notes |
+|---|---|---|
+| 0x000000-0x00005F | boot header, magic "HLKJ" | words: load 0x81fc00, entry 0x820001, src 0x60, len 0xef6c, crc 0xc0d4, 2, 0x502, ptable 0xf000 |
+| 0x000060-0x00EFCB | stock bootloader (FreeRTOS SD/PC updater) | copied to SRAM 0x81fc00, vector table first (SP 0x83e870, reset 0x820001); CRC 0xc0d4 matches |
+| 0x00F000-0x00F05F | partition table | word0 = 5 entries, word1 = 3, word2 = 0x30; entries at 0xF010, 16 bytes: tag, offset, size, CRC16<<16 |
+| 0x010000-0x1BAF43 | FIRM (stock app) | 0x30-byte header, then code run in place from 0xc10030 |
+| 0x1BB000-0x1DAFFF | gap, zero-filled | 128 KiB |
+| 0x1DB000-0x2855EB | PICS | stock images |
+| 0x286000-0x3DF198 | FONT | stock fonts |
+| 0x3DF199-0x3F8FFF | gap, zero-filled | ~103 KiB |
+| 0x3F9000-0x3FA570 | TONE | stock sounds |
+| 0x3FB000-0x3FBFFF | erased (0xFF) | |
+| 0x3FC000-0x3FFFFF | PSMP: settings | no CRC (field = 4); sector 0x3FC000 holds the BT name and settings, rest erased. PER-DEVICE |
+
+- FIRM header (flash 0x10000): [hdr_len 0x30, timestamp, 0, 0, load 0x804c00,
+  run 0x804c01, len 0x1000, CRC16 of flash [0x10030,+0x1000) = 0xd1de]. Field
+  names from the bootloader's own log format "firmware_header_len; timestamp;
+  loadToRam; runFromRam; loadLength". The bootloader copies loadLength bytes
+  from FIRM+0x430 (NOT +0x30) to loadToRam and jumps to runFromRam, as the
+  YP3 (EARLY_COPY 0xE430 = FIRM 0xE000 + 0x430). FIRM+0x30 holds a vector
+  table (SP 0x82d604, reset 0x804c01); +0x430 starts with startup code. The
+  header CRC (0xd1de, over +0x30..+0x1030) is NOT checked. (analyst Q4,
+  bootloader 0x820514; +0x30/+0x430 contents checked against the dump)
+- Stock FIRM code addresses run in place at 0xc00000+offset (pointer
+  statistics in CPU and memory). (read from stock)
+- Bootloader features (its log strings): SD update from `0:\update.up`,
+  "update from pc" flag, "forced_restore", PMU-held flags
+  (HAL_pmu_sd_update_flag_set, HAL_pmu_uart_update_flag_set), "crc cmp".
+  (read from stock, strings only)
+- write_mem goes through the ROM's memcpy, which GARBLES peripheral
+  registers (a 4-byte write came back as a byte pattern, e.g. 0x15555455 ->
+  0x15151515). Use yp4-triage/poke32.py (one 32-bit STR stub run from
+  0x800e80) for registers. (measured)
+- **Flash 0x3FB000 is the dump tool's scratch sector.** On the SL6806,
+  read_mem/write_mem/simple_exec load their stub with the ROM's WRITERAM at
+  0x3fb000. After the tool's `init` (needed for flash reads/writes), every
+  such call ALSO erases and programs flash 0x3FB000 with the stub (one
+  read_mem on an erased sector left the read stub's 16 bytes there). Before
+  any `init` in a ROM session it did not (sector re-read all 0xFF after many
+  read_mem calls). The sector is blank in stock and outside every
+  partition, so nothing breaks, but: never put our data there (run config,
+  bundles), and re-erase it to match the dump. (measured 2026-12-14)
+- **Restore path proven (2026-12-14)**: sector 0x200000 (PICS) read = dump,
+  erase_flash -> all 0xFF, write_flash from the dump -> = dump (the writer
+  checks each sector by device CRC16). Then all 4 MiB read twice, identical,
+  = the original dump except PSMP sector 0x3FC000: 127 bytes of settings
+  records appended (offsets 0x655-0x949, non-FF 2224 -> 2351), written by
+  stock between the original dump and this session, not by our tools.
+  Reference read kept locally: smartlink_flash/stock_full_2026-12-14b.bin
+  (read-only; private, holds PSMP). Full read takes ~6 s.
+
+### Writer guard (proposed, as the YP3's WRITABLE)
+- Never write [0x0, 0x10000): boot header, bootloader, partition table.
+- Never write [0x3FC000, 0x400000): PSMP, per-device.
+- Dev images go in [0x10000, 0x3FB000), stock restorable from the dump;
+  0x3FB000 is the dump tool's scratch sector (see above).
+- No free range beside stock is big enough for a Rockbox core (largest gap
+  128 KiB), so the first dev image replaces FIRM. Before that, answer the
+  open questions below.
+
+### Boot chain and ways back (clean-room analyst, 2026-12-14)
+Facts gated from an isolated static analysis of the ROM (dumped 512 KiB at
+0x0-0x7FFFF, via read_mem) and the stock bootloader. Addresses are the
+evidence; ROM addresses are CPU addresses, bootloader ones SRAM (0x81fc00 =
+flash 0x60). CONFIRMED = the analyst saw the read/compare; LIKELY = inferred.
+
+- Boot ROM: 512 KiB at 0x0-0x7FFFF, zeros above. (measured)
+- **The M + USB download entry is in the boot ROM**, so no flash write can
+  remove it. At reset the ROM reads pads 1.9 and 5.5 (pulled, code 8, LIKELY
+  pull-up), after ~1 ms; either low = strap asserted (active low). CONFIRMED
+  (ROM 0x3cc86-0x3ccb2). It then waits up to 500 ms for release and runs its
+  probe: UART loaders (~20 ms each), then, if pad 2.5 reads high, USB detect
+  (up to 300 ms) and USB download. CONFIRMED (0x3cbec, 0x3d6e8, 0x3d750).
+- VBUS is not part of the strap decision, only of the USB probe. With no
+  host traffic USB download gives up after 2 s and boots flash. Once traffic
+  is seen it stays. Analyst said it then waits (no timeout) for pad 1.9 to
+  read high before serving (0x3c6b0): WRONG on this path. With M held ~10 s
+  through plug-in, a read sent 1.0 s after plug-in returned in 18 ms
+  (yp4-triage/mkey_test.sh). Seen afterwards in ROM mode: pad 1.9 on mux 3
+  (UART0 TX, as the analyst said), all other bank 0-5 pads mux 0xF (analog),
+  so every GPIO input reads 0 until a pad is switched to mux 0.
+- **M = pad 1.9, active low. CONFIRMED by measurement 2026-12-14**: pad 1.9
+  switched to GPIO input (mux 0, dir 0, pull as left: A=2 B=2) read 1 at rest
+  and 0 during both M presses (1.8 s, 1.7 s); Back and every d-pad
+  direction left it at 1. Pad 5.5 (mux 0, pull code 8) stayed 1 for every
+  key: no key on 5.5. (yp4-triage/padwatch.sh)
+- Pad 1.9 is the key ladder's ADC input (FIRM: ADC channel 0 = pad 1.9).
+  Channel 0 ladder: code 0x4D at ADC <= 0x3E8 (lowest voltage, reads as
+  logic low), 0x49 <= 0xAF0, 0x40 (Vol+ in stock's table) <= 0xF3C. M reads
+  logic low on 1.9 (measured), so M is LIKELY code 0x4D; Back and the d-pad
+  never pull 1.9 to logic low (on higher ladder steps or channels 2/3/9).
+  Pad 5.5 is a UART0 pad in FIRM: LIKELY a test
+  pad. Channel 9 = pad 1.0 (0x42 <= 0x320, 0x4B <= 0xAF0, 0x4C <= 0xF3C);
+  channel 2 = pad 1.2, channel 3 = pad 1.1. GPIO inputs: pad 1.6 (stock "sd
+  key", LIKELY SD detect), pad 1.5 ("jack key", LIKELY headphone detect),
+  both active low with pull-up. CONFIRMED pads/thresholds (FIRM 0xd3579e,
+  0xd116fc).
+- ROM header check: magic "HLKJ" and header CRC16 at +0x5C over bytes
+  0x00-0x5B (stock 0x22EA, recomputed: matches); bootloader image CRC16 at
+  +0x14 (0xC0D4) checked before the jump. Header searched at flash 0, then
+  0x1000. Any failure: the ROM loops in its probe (USB download reachable),
+  no partial boot. CONFIRMED (0x3d088, 0x3cffc, 0x3d2ae). Header +0x2C bit 0
+  (stock 1) = ROM UART0 logging. Progress/error code at 0x40000100 (0x1011
+  bad magic, 0x1013 bad header CRC, 0x1053 bad image CRC, 0x1234 jump).
+- Two ROM bypasses (meaning unknown): 0x4000000C nonzero -> jump via the
+  word at 0x30000600 (LIKELY second-core start); 0x400F0060 nonzero -> skip
+  the strap, boot flash. CONFIRMED that they exist (0x68, 0x3cc80).
+- Bootloader order: (1) pad 1.7 held low ~2 s (5 reads, 500 ms apart) ->
+  SD restore from `0:\restore.up`; (2) PMU boot reason 7 -> USB download
+  (ROM USB stack, forever); (3) reason 6 -> SD update `0:\update.up`, then
+  PMU reset; (4) load FIRM. If FIRM returns -> USB download. It checks
+  neither the FIRM header CRC nor the partition-table CRC. CONFIRMED
+  (0x8244dc, 0x820588, 0x820636). Partition table address from boot header
+  +0x20 (0x3000 if 0 or unaligned).
+- PMU bridge 0x400F7000 (same layout as SL6801): +0x104 command (0x40000060
+  write / 0x40000061 read, | index<<8, bit 31 busy), +0x108 write data,
+  +0x10C read data, +0x110 status. Boot reason = ((PMU[0x13] & 3) << 1) |
+  (PMU[0x14] & 1); 7 = USB download, 6 = SD update; the bootloader clears it
+  before acting. PMU reset: PMU[0x20] |= 0x80. Power-off: PMU[0x21] |= 3.
+  The ROM itself reads no PMU flag. CONFIRMED (0x829fe0, 0x8223fc).
+- Watchdog 0x40083000, SL6801 layout, refresh key 0x28000001 at +0x10. ms
+  timer: 64-bit counter at 0x40082104/0x40082108. CONFIRMED (ROM 0xbc84, 0xbbb8).
+  MEASURED 2026-12-14 in ROM USB: 0x40082104 counts at 1.000 MHz (10.63 M
+  ticks in 10.63 s): a microsecond counter, not ms (ms = ticks / 1000).
+  Clock registers in ROM USB: 0x40080064 = 0x08, 0x40080074 = 0x08 (LCD bit
+  15 clear in both), 0x4008010c = 0, 0x40080030 = 0x70; LCDC regs all 0.
+- Pad descriptor encoding as YP3_PIN: bank[19:16] pin[15:11] mux[10:7]
+  level[6] dir[5:4] pull[3:0]. Bank bases 0x40081000, 0x40081040, 0x400f6080,
+  0x400810c0, 0x40081100, 0x400f6000 (banks 0-5); per bank input +0x10, set
+  +0x34, clear +0x38. CONFIRMED (ROM table 0x65004).
+
+- **Boot reason 7 + PMU reset, measured 2026-12-14** (arb yp4 rom, payload
+  OP_RESET from ROM USB, twice): the player leaves USB and is back in ~2 s
+  as 301a:2800, serial 20220320000001 (the stock bootloader serving the
+  ROM's USB stack). In that mode standard SCSI INQUIRY answers ("SMTLINK
+  DEVICE 2.00", as in direct ROM mode), but every vendor command tried
+  fails (flash_id: unexpected response; read_flash: 0 bytes; write_mem:
+  unexpected status) and the first failing one wedges the mode: nothing
+  answers until a hand reset. Consistent with the bootloader starting the
+  ROM USB stack with usb_set_userfn(0) (no vendor-command handler). So
+  reason 7 is NOT a return path for our tools; it serves some other (stock
+  PC updater) protocol, unknown.
+- Analyst (static, read from ROM, 2026-12-14; partial report, NOT yet
+  measured): vendor dispatch is fixed in ROM and the same in both modes;
+  the userfn hook (word 0x800F84) is 0 in both. CDB[0] must be exactly
+  0xC0 (0xC1..0xFF = invalid command). Sub-command 4 calls a ROM
+  branch-to-self and hangs in every mode. SRAM 0x8045D9 holds the pad 2.5
+  level read by the strap path; ROM 0x4d84 turns it into the bulk max
+  packet (1 -> 0x200, 0 -> 0x40) while the data paths work in 0x40 pieces.
+  LIKELY cause of the reason-7 failure: the bootloader sets 0x8045D9 = 1,
+  so that mode runs with 512-byte bulk packets. Test: compare the bulk
+  wMaxPacketSize (lsusb -v) in the M-strap mode and in the reason-7 mode.
+  MEASURED 2026-12-14: identical descriptors in both modes (USB 1.10, mass
+  storage SCSI bulk-only, EP 0x81/0x01, wMaxPacketSize 64). The descriptors
+  do not support the 512-byte theory; whether the ROM's internal
+  packet-size word differs is untested (no payload can run in reason-7
+  mode). Cause of the reason-7 failure still unknown.
+- Consequence for the dev loop: the only way into the direct ROM USB mode
+  measured so far is the M strap at reset. A dev build's return must either
+  start the ROM's download path itself with the ROM's own vendor handler
+  (open question for the analyst: which ROM routine and state), or the bench
+  needs M held electrically. Neither is known to work yet.
+
+- **Boot reason 0 + PMU reset, measured 2026-12-14** (arb yp4 boot from M
+  mode): the player left USB and came back after ~8 s as stock: 301a:2800,
+  serial 20221008000002, product "USB2.0 Device". Same IDs as ROM USB, a
+  different serial: the serial check is what tells them apart. Stock UI
+  on screen (seen by the user).
+
+Ways back, in order of robustness:
+1. M + USB at power-on (ROM strap; survives any flash content).
+2. A broken boot header or bootloader CRC -> the ROM stays in its probe.
+3. Our firmware: PMU reason 7 + PMU reset -> bootloader USB download (needs
+   the stock bootloader intact), or a FIRM that returns.
+4. Stock bootloader SD restore (pad 1.7 held ~2 s, `restore.up`).
+
+### Open questions (flash / boot chain)
+- Which button is pad 1.7 (bootloader SD restore); which keys sit on which
+  ladder step. Unknown: 0x400F0060 and 0x4000000C after a PMU/watchdog reset, pull
+  code 8, pad 2.5 and 5.5 on the board, USB status bits 16/17 at 0x40040300.
+## Power: charger, battery, VBUS (clean-room analyst + measured, 2026-12-14)
+PMU indices go through the bridge at 0x400F7104 (above). Evidence = FIRM CPU
+addresses (0xc0xxxx) unless noted. Measured with yp4-triage/pmu.py (a
+bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
+- **Measured 2026-12-14**: the bridge works as described (command readback
+  matches, status 0). Found in ROM mode after M + plug-in: 0x13=0x28,
+  0x14=0x34, 0x15=0x87 (analyst expected stock 0x84), 0x16=0x9D, 0x17=0x10
+  (charger OFF), 0x2A=0x4C (VBUS bit 2 set, bit 6 set), 0x30=0x08 (vbus-in
+  event pending), 0x47=0x00. Stock's charger settings were still in place.
+- **0x17 bit 2 = charger, CONFIRMED by measurement**: battery 4047 mV off ->
+  4161/4175/4175 mV at 5/15/30 s on (~+120 mV step under charge current) ->
+  4061 mV 10 s after off.
+- Battery read CONFIRMED by measurement only as stock's one-shot: 0x47=0x01,
+  0x30 bit 0 sets (sample done), 0x47=0x11, read 0x2E, 0x47=0, write 0x30=1
+  (clears bit 0 only; bit 3 stayed). Setting 0x47 bit 4 alone (no bit 0)
+  reads 0. 0x2E bit 7 was set once while charging (0xE1); meaning unknown,
+  mask it (raw & 0x7F).
+- Charger on/off: PMU 0x17 bit 2 (set = on), read-modify-write, as SL6801.
+  Stock: on at PMU init if 0x2A bit 2, on at "vbus in", off at "vbus out" and
+  "battery full". (0xcb581c, 0xcb5e8a, 0xd0fbb4) Other 0x17 bits at init:
+  bit 4 set, bit 0 cleared, bit 3 undefined in stock. Roles unknown.
+- Charge current: PMU 0x16, bits 6:0 code, bit 7 range: 1 -> (code+1)*5 mA,
+  0 -> (code+1)*2 mA. Stock: 0x9D = 150 mA. (0xcb5858, 0xd3c890)
+- PMU 0x15 = 0x84 in stock, LIKELY termination current 10 mA (same
+  encoding as the 2 mA range). (0xcb56ea)
+- PMU 0x14 written whole, stock 0x34: bits 6:5 from {4000,4250,4600,4800} mV
+  (stock 4250, LIKELY charge voltage), bits 4:3 = (mV-3100)/100 (stock 3300;
+  role unknown), bits 2:1 = 2. CAUTION: bit 0 is a boot-reason bit
+  (bootloader), so a whole-register write clears it. (0xcb56c6)
+- PMU 0x13 = (old & 7) | 0x28, 0x1C = (old & 4) | 0x23 at stock init; roles
+  unknown. (0xcb56fc, 0xcb5764)
+- Battery: set PMU 0x47 bit 4, read 0x2E, clear bit 4; mV = 2800 +
+  14.173 * (raw & 0x7F), same as SL6801 (not checked against a meter). One-
+  shot variant: 0x47 = 0x01, poll 0x30 bit 0 (LIKELY sample done), set bit 4,
+  read 0x2E, 0x47 = 0, write 0x30 = 1. (0xcb58b8, 0xcb58fe) No SAR ADC used.
+- VBUS: PMU 0x2A bit 2 = present; bit 2 clear + bit 6 set = "vbus mid".
+  (0xcb5b2a) No charging/charge-done status bit is read by stock.
+- Events: 0x30, 0x31, 0x4A; read, write the value back to clear. 0x30: bit 1
+  battery full, 3 vbus in, 4 vbus out, 7 vbus mid in, 6 vbus mid out; 0x4A
+  bit 0 vbus undervoltage; 0x31 bits 4-6 power key. Masks (inverted): 0x19
+  for 0x30, 0x1A for 0x31, 0x4B for 0x4A. (0xcb5a80, 0xcb5a20)
+- ROM never uses the PMU command interface; the bootloader writes only PMU
+  0x00, 0x0A, 0x0D, 0x0F, 0x13, 0x14, 0x20, 0x21, 0x4D, 0x79. So in ROM USB
+  mode the charger is however stock (or a PMU reset) left it, and nothing
+  supervises it. LIKELY. Reset default of 0x17 bit 2: unknown.
+
+## Panel (clean-room analyst fact sheet, 2026-12-14)
+- **MEASURED 2026-12-14 (arb yp4 lcd, ROM USB, payload/lcd.c): the panel
+  works with these facts.** Pads, clock steps, controller words, pin select,
+  reset pulse and init table as below, PIO only: all 90 init transfers and
+  the 35,520 pixel transfers completed (PIO full screen ~0.7 s incl. USB);
+  bars visible. Backlight: pad 1.3 as GPIO output HIGH = on (dark before,
+  bars visible after; seen by the user). +0x20 [21:20] = 0, pixels sent
+  high byte first.
+  Picture check (user, screen held normally): bands red, green, blue, white
+  top to bottom and the yellow 0xffe0 square at the top left, so MADCTL 0x48
+  gives the upright orientation with (0,0) top left, colour order is right
+  and RGB565 high-byte-first is right.
+Trust: "stock" = read from stock firmware by the analyst; GUESS = inferred.
+Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
+
+- Panel: GC9307, 240 x 296, column/row offsets 0. Stock installs it as a
+  fixed choice; its ID read (DCS 0xDC, 4 bytes) is printed, not compared.
+  The ST7388 code is bootloader-only, for a different 320 x 385 panel. (stock)
+- Controller: LCDC at 0x400d9000, the SL6801's LCDC register layout
+  (SL6801 base 0x40095000; see lcd-yp3.c's register comments). (stock)
+  - +0x08 bit 0 = 1 (the YP3 uses 0; GUESS: serial interface mode).
+  - +0x00 = 0. +0x04: bit 3 = 1; bits 1, 2, 5, 6 = 0.
+  - +0x20: [11:10] = 3, [21:20] = 1 at init, bits 4, 16, 17 = 0, [15:12] = 0.
+    [21:20] is 1 for pixel DMA and 0 for command transfers. GUESS: 1 =
+    the controller swaps the bytes of 16-bit pixels.
+  - +0x20 bit 18: set while CS stays low across chunks of one transfer. GUESS.
+  - Pin select: +0x40 = 0xbbbbbbbd, +0x44 = 0xbbbbc1b0.
+  - +0x80/+0x84/+0x88: a descriptor engine (+0x88 = list, +0x84 bit 0 = go).
+    GUESS; not needed for PIO.
+  - IRQ 74, DMA request 9 (as the SL6801), FIFO 0x400d9030 = DMA destination.
+- Clock (stock): clear bit 15 of 0x40080064 and of 0x40080074; 100 us; clear
+  both again; 100 us; set 0x40080074 bit 15, then 0x40080064 bit 15
+  (GUESS: reset, then gate). Then clock 0x3f at 0x4008010c: clear 0xf10,
+  set 0x210 (source bit 4, [11:8] = 2: clock 8 / 3), then set bit 0.
+  Clock 8 = clock 0x40 / 2. Rate ~32 MHz if clock 0x40 is 192 MHz (GUESS).
+  Whether clock source 8 is on in ROM USB is unknown (the YP3 had to switch
+  it on, CLK_ROOT bit 5; this init never does).
+- Pads (stock): bank 4 pins 0, 8, 10, 11 = mux 7 (bus); off = mux 0xf.
+  Signal names GUESS from the pin-select fields: 4.0 SCK, 4.8 SDA, 4.10 D/C,
+  4.11 CS. No pin-enable register and no PMU write on the LCD path.
+- Reset: bank 4 pin 15, GPIO (mux 1), active low. Pulse: high, 10 ms, low,
+  10 ms, high, 120 ms. (stock) A camera driver in stock also drives 4.15.
+- Backlight: PWM block 0x40084000, channel 0 at +0x20 (+0x20 per channel);
+  duty: wait for +0x00 bit 28 clear, write +0x04 = period << 16 | duty;
+  period 48000, duty = percent x 480, default 60 %. Clock gate 0x44. Pad
+  bank 1 pin 3, mux 4 (GUESS: the PWM driver's default pad). Polarity unknown.
+- Init (stock, 1 data byte per write; cmd | data):
+  fe | ef | 36 48 | 3a 05 | 84 40 | 86 98 | 89 13 | 8b 80 | 8d 33 | 8e 0f |
+  b6 00 00 24 | e8 13 00 | ec 33 00 f0 | ff 62 | 99 3e | 9d 4b | 98 3e |
+  9c 4b | c3 2a | c4 14 | c9 34 | f0 1d 21 0c 0b 06 43 | f1 56 78 94 2c 2d af |
+  f2 1d 21 0c 0b 06 43 | f3 56 78 94 2c 2d af | 2a 00 00 00 ef |
+  2b 00 00 01 27 | 2c | 44 00 0a | 11, 120 ms | 29 | 2c; then 36 48 again.
+  No 0x35 (TE) and no 0x21 (inversion).
+- Pixels: COLMOD 05 (RGB565), high byte first on the wire; the FIFO sends
+  a word low byte first. MADCTL 0x48 = MX | BGR. Full screen: CASET 0..0xef,
+  RASET 0..0x127.
+- Sleep: 28, 10 ms, 10, 120 ms. Wake: 11, 120 ms, 29, 10 ms.
+
+## CPU and memory (Phase 0 triage, 2026-12-14, via ROM read_mem/write_mem)
+- Core: CPUID 0x410FC241 = Cortex-M4 r0p1. (measured, SCB 0xE000ED00)
+- FPU: MVFR0 0x10110021 = single-precision FPv4-SP present -> M4F. (measured)
+- In ROM mode: VTOR 0x800000; ICSR VECTACTIVE 0x39 (payloads run inside the
+  ROM's USB IRQ, exception 57). ROM vectors at 0x0: SP 0x806000, reset 0x41. (measured)
+- SRAM: 0x800000-0x8FFFFF = 1 MiB. Noise (H~7.98 bits/byte) from 0x806000 to
+  0x8FFFFF; word write/readback/restore OK at 0x880000 and 0x8FFFFC, no alias
+  512 KiB below. 0x900000+ reads 0 and ignores writes, no fault. (measured)
+- ROM-owned RAM: 0x800000-0x805FFF is structured/zero (ROM data, stack below
+  0x806000, USB scratch 0x800df8.., 0x800e80 256-byte write buffer). Leave alone.
+- DWT: CTRL reads 0x4F000000 (NOCYCCNT set?) -> no cycle counter; time with
+  SysTick/timers instead. GUESS (one read, CYCCNT word read the same value).
+- Flash window: NOR mapped 1:1 at 0xc00000-0xFFFFFF, stock executes from it.
+  2978 of 18419 odd stock pointers in that range land on a PUSH/STMDB at
+  ptr-0xc00000, vs ~150 for bases 0xc10000/0xbf0000. (read from stock, statistics)
+  Whether XIP fetches are cached: unknown (YP3 linker notes "uncached XIP").
+  Not read in ROM mode: the SL6801 needs its XIP map register set first.
+- Second core: likely (stock string "cpu1 lcd status"; YP3 SL6801 has two). GUESS.
+
+## Unknown / to measure
+- XIP cache; clock rate (PLL as ROM leaves it).
+- Flash layout / boot chain, stock bootloader range.
+- Tuner part (no part-name string in stock), codec, PMU/charger enable bit.

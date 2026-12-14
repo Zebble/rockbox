@@ -1,0 +1,32 @@
+# YP4 backlog
+
+## Phase 0: identify / triage (before any port code)
+- [x] RAM: 1 MiB at 0x800000 (2026-12-14, yp4-triage/)
+- [x] Cortex-M4F; stock runs XIP at 0xc00000 (cache + clock still open)
+- [x] Flash layout + CRCs mapped (2026-12-14, hardware.md "Layout")
+- [x] M+USB entry is the ROM strap (pad 1.9, LIKELY M): survives FIRM writes (2026-12-14, hardware.md "Boot chain")
+- [x] M = pad 1.9 active low, measured (2026-12-14, padwatch.sh); pad 1.7 button still unknown
+- [x] Bootloader checks neither FIRM CRC (ROM does check boot header + bootloader CRCs)
+- [ ] Which panel this unit uses (GC9307 vs ST7388 path), resolution
+## Phase 1: way in / way back
+- [x] Restore proven: 0x200000 erased + rewritten = dump; full 4 MiB = dump except stock's newer PSMP (2026-12-14)
+- [ ] Tools: after `init`, read_mem/write_mem program flash 0x3FB000; keep it erased, never store data there
+- [ ] Writer refuses [0,0x10000) and [0x3FC000,4M) (PSMP, per-device)
+- [x] Charger = PMU 0x17 bit 2, measured (2026-12-14, chargetest.sh); found OFF in ROM mode after M+plug
+- [ ] yp4 Target: charger guard on every connect (clear 0x17 bit 2 / limit), battery via one-shot read
+- [ ] Software path into recovery (magic word + reset); recovery watchdog
+## Phase 2: dev loop
+- [x] `yp4` Target in auto-rockbox (branch yp4): ROM USB transport with SL6806 serial check,
+      C service payload (INFO/READ32/WRITE32/PMU/RESET), charger guard + battery, flash via ROM commands
+      inside [0x10000, 0x3FB000), verify, stock, boot, rom. Tested 2026-12-14: state, pmu, battery OK
+- [x] Reason-7 USB download characterised: INQUIRY only, vendor commands fail and wedge it (2026-12-14). Not a return path
+- [ ] BLOCKER for the dev loop: a software way into direct ROM USB (vendor commands) from our own firmware.
+      Analyst: which ROM routine/state serves download with the vendor handler (ROM 0x3d750? userfn?); then test from a payload
+- [x] arb yp4 verify on hardware: 7 s for 1024 sectors; only 0x3FB000 (tool scratch) and 0x3FC000 (PSMP) differ
+- [x] arb yp4 boot on hardware: stock is back on USB in ~8 s (serial 20221008000002)
+- [ ] dev build: run config, log ring, timed return, key script
+## Phase 3: first driver
+- [x] Panel bring-up from ROM USB (arb yp4 lcd, 2026-12-14): GC9307 240x296 lit, bars upright, colours and
+      byte order right; backlight = pad 1.3 high. PIO only
+- [ ] LCD driver in the dev build (clean, from hardware.md "Panel"), DMA push, backlight PWM
+- [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback

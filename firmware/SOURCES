@@ -2103,6 +2103,7 @@ target/arm/sl6806/yp4/backlight-yp4.c
 target/arm/sl6806/yp4/button-yp4.c
 target/arm/sl6806/yp4/adc-yp4.c
 target/arm/sl6806/yp4/pmu-yp4.c
+target/arm/sl6806/yp4/sd-yp4.c
 target/arm/sl6806/yp4/power-yp4.c
 #ifdef YP4_DEV
 target/arm/sl6806/yp4/dev-yp4.c

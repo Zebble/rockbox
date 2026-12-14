@@ -42,9 +42,9 @@
 /* Backlight: pad 1.3, on when high; PWM later (hardware.md, Panel). */
 #define HAVE_BACKLIGHT
 
-/* No card driver yet: a RAM disk keeps the storage layer linkable. */
-#define CONFIG_STORAGE STORAGE_RAMDISK
-#define RAMDISK_SECTORS 64
+/* SD card on SD host B (sd-yp4.c) */
+#define CONFIG_STORAGE STORAGE_SD
+#define HAVE_FLASH_STORAGE
 
 #define CONFIG_BATTERY_MEASURE 0
 /* No battery reading yet: never shut down for a low cell. */

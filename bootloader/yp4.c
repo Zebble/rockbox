@@ -15,8 +15,38 @@
 #include "devlog.h"
 #include "dev-yp4.h"
 #include "adc.h"
+#include "sd.h"
+#include "sdmmc.h"
 
 void show_logo(void);
+
+/* SD check: init, the MBR's signature, then 1 MiB read and timed. Reads only. */
+static uint8_t sd_buf[32 * 1024] __attribute__((aligned(4)));
+
+static void sd_check(void)
+{
+    uint32_t t0 = dev_usec();
+    int rc = sd_init();
+    dev_log("sd_init: rc %d in %lu us", rc, (unsigned long)(dev_usec() - t0));
+    if (rc) {
+        printf("SD: init failed (%d)", rc);
+        return;
+    }
+    tCardInfo *ci = card_get_info(0);
+    rc = sd_read_sectors(0, 1, sd_buf);
+    dev_log("sector 0: rc %d, signature %02x %02x, partition 1 type %02x at %lu",
+            rc, sd_buf[510], sd_buf[511], sd_buf[450],
+            (unsigned long)(sd_buf[454] | sd_buf[455] << 8 |
+                            sd_buf[456] << 16 | (uint32_t)sd_buf[457] << 24));
+    t0 = dev_usec();
+    for (int i = 0; i < 32 && rc == 0; i++)
+        rc = sd_read_sectors(64 + i * 64, 64, sd_buf);
+    uint32_t us = dev_usec() - t0;
+    dev_log("read 1 MiB: rc %d in %lu us (%lu KiB/s)", rc, (unsigned long)us,
+            us ? (unsigned long)(1024ull * 1000000 / us) : 0);
+    printf("SD: %lu MiB, %lu KiB/s", (unsigned long)(ci->numblocks / 2048),
+           us ? (unsigned long)(1024ull * 1000000 / us) : 0);
+}
 
 /* The run config's key script, played in a thread of its own so the main
  * loop sees the buttons it holds */
@@ -59,6 +89,7 @@ void main(void)
     printf("%s", MODEL_NAME);
     printf("LCD %dx%d", LCD_WIDTH, LCD_HEIGHT);
     dev_log("version %s", RBVERSION);
+    sd_check();
 
     if (dev_config("keys", keys_script, sizeof keys_script))
         create_thread(keys_thread, keys_stack, sizeof keys_stack, 0,

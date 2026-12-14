@@ -220,6 +220,54 @@ Ways back, in order of robustness:
 ### Open questions (flash / boot chain)
 - What drives pad 1.7 (bootloader SD restore; no key found on it). Unknown: 0x400F0060 and 0x4000000C after a PMU/watchdog reset, pull
   code 8, pad 2.5 and 5.5 on the board, USB status bits 16/17 at 0x40040300.
+## SD host (clean-room analyst + measured, 2026-12-15)
+Analyst fact sheet re-yp4/out/sd-facts.md (addresses and full sequences).
+**MEASURED working 2026-12-15** (sd-yp4.c, reads): a 64 GB SDHC card comes
+up in 40 ms, sector 0 is a valid MBR, 1 MiB reads in 210 ms (4.9 MB/s) at
+12 MHz on 4 lines. Writes are written but NOT yet tested.
+- Two identical DesignWare-MMC-like hosts. The card is on **host B,
+  0x40004000** (MEASURED: CMD8 echoes 0x1AA there; `arb yp4 sd-probe b`):
+  gate id 0x2B (0x40080074 / 0x40080064 bit 11), card clock selector
+  0x40080084, IRQ 45, pads 3.1-3.6 mux 0xB. Host A (0x40003000, gate id
+  0x24, selector 0x40080080, IRQ 44, pads 1.12-1.17 mux 2) is the stock
+  bootloader's; unused here.
+- Pads (bank 3, mux 0xB): 3.4 drive 3 pull A2/B0; 3.5 drive 2 A2/B2;
+  3.1, 3.2, 3.3 drive 3 A2/B2; 3.6 drive 3 no pull. Pin roles unknown
+  (GUESS 3.6 CLK, 3.4 CMD). No card power switch.
+- Card clock selector: bit 0 on, bit 4 source (0 = 24 MHz crystal, 1 =
+  clock id 8 = PLL/2, rate unknown; needs 0x40080030 bit 5), divider d:
+  d <= 16 -> [19:16] = d - 1, else [19:16] = d/8 - 1 and bit 8. Change:
+  off, source and divider, short wait, on; then redo the controller set-up.
+  Used: crystal /64 (375 kHz) to identify, crystal /2 (12 MHz) to transfer.
+  Stock transfers at source 8 /4 (/2 after a high-speed switch).
+- Controller set-up: +0x00 |= 7, wait bits 2:0 clear; +0x00 [31:30] = 1
+  (identify) or 3 (transfer); +0x04 = 0x80200000 (update clock), wait bit
+  31 clear; +0x34 = 4; +0x4C FIFO thresholds 0x20070008 (identify) or
+  0x1003000C (transfer); +0x64 = 0xFFF; +0x100 |= 2; +0x14 = 0xFFFFFF40;
+  +0x18 bit 0 clear (1-line); +0x00 = mode. 4 lines: +0x18 bit 0 after
+  ACMD6.
+- Registers: +0x04 command (bit 31 START), +0x08 argument, +0x0C block
+  size, +0x10 byte count, +0x14 timeout, +0x18 bus width, +0x2C interrupt
+  mask, +0x34 events (write 1 to clear: bit 2 command done, 3 data done, 6
+  response CRC, 8 response timeout, 9 data timeout, 14 auto-stop done;
+  errors 0xBFC2; bit 16 set on every reply, meaning unknown), +0x38..+0x44
+  response (+0x44 most significant), +0x48 status ([16:11] last response
+  index), +0x80/+0x84/+0x88/+0x8C/+0x90 descriptor DMA (control |= 0x83,
+  poll demand, first descriptor, status bit 1 RX done / bit 0 TX done,
+  interrupt enables = 3), +0x200 data FIFO.
+- Command words (START included): CMD0 0x8000A400, CMD2 0x800025C2, CMD3
+  0x80002543, ACMD6 0x80002546, CMD7 0x80002547, CMD8 0x80002548, CMD9
+  0x800025C9, CMD13 0x8000254D, CMD16 0x80002550, CMD17 0x80002351, CMD18
+  with auto-stop 0x80003352, CMD24 0x80002758, CMD25 with auto-stop
+  0x80003759, CMD55 0x80002577, ACMD41 0x80002569 (arg 0xC0100000).
+- Descriptor (16 bytes): up to 8 blocks: w0 = 0x10, w1 = bytes, w2 =
+  buffer, w3 = the descriptor's own address; OR 0x80000000 (owned by the
+  host) into w0 after the command, then +0x84 = 1. Before: +0x00 |= 4
+  (wait clear), +0x80 |= 0x83, +0x90 = 3, +0x88 = descriptor, +0x2C = 0x300
+  (| 0x4008 multi-block, | 8 single write), +0x00 |= bit 25. Read done:
+  +0x34 bit 3 (and 14 with auto-stop) and +0x8C bit 1. After: clear +0x00
+  bit 25 and +0x80 bit 7.
+
 ## LCD DMA (clean-room analyst + measured, 2026-12-15)
 Analyst fact sheet re-yp4/out/dma-facts.md (FIRM addresses there).
 **MEASURED working 2026-12-15** (lcd-yp4.c): picture correct, a full-screen

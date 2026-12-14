@@ -224,7 +224,9 @@ Ways back, in order of robustness:
 Analyst fact sheet re-yp4/out/sd-facts.md (addresses and full sequences).
 **MEASURED working 2026-12-15** (sd-yp4.c, reads): a 64 GB SDHC card comes
 up in 40 ms, sector 0 is a valid MBR, 1 MiB reads in 210 ms (4.9 MB/s) at
-12 MHz on 4 lines. Writes are written but NOT yet tested.
+12 MHz on 4 lines. Writes MEASURED working (sdtest=write, in the gap
+before the first partition, left as zeros): 1 block 0.68 ms, 63 blocks
+10.2 ms (~3.1 MB/s), read back identical.
 - Two identical DesignWare-MMC-like hosts. The card is on **host B,
   0x40004000** (MEASURED: CMD8 echoes 0x1AA there; `arb yp4 sd-probe b`):
   gate id 0x2B (0x40080074 / 0x40080064 bit 11), card clock selector
@@ -250,7 +252,10 @@ up in 40 ms, sector 0 is a valid MBR, 1 MiB reads in 210 ms (4.9 MB/s) at
   size, +0x10 byte count, +0x14 timeout, +0x18 bus width, +0x2C interrupt
   mask, +0x34 events (write 1 to clear: bit 2 command done, 3 data done, 6
   response CRC, 8 response timeout, 9 data timeout, 14 auto-stop done;
-  errors 0xBFC2; bit 16 set on every reply, meaning unknown), +0x38..+0x44
+  errors 0xBFC2; bit 13 = the card's busy time after a write ended, which
+  can arrive during the next command (MEASURED: a CMD13 after an auto-stopped
+  write saw it): not an error there; bit 16 set on every reply, meaning
+  unknown), +0x38..+0x44
   response (+0x44 most significant), +0x48 status ([16:11] last response
   index), +0x80/+0x84/+0x88/+0x8C/+0x90 descriptor DMA (control |= 0x83,
   poll demand, first descriptor, status bit 1 RX done / bit 0 TX done,

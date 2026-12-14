@@ -17,6 +17,7 @@
 #include "adc.h"
 #include "sd.h"
 #include "sdmmc.h"
+#include <string.h>
 
 void show_logo(void);
 
@@ -46,6 +47,83 @@ static void sd_check(void)
             us ? (unsigned long)(1024ull * 1000000 / us) : 0);
     printf("SD: %lu MiB, %lu KiB/s", (unsigned long)(ci->numblocks / 2048),
            us ? (unsigned long)(1024ull * 1000000 / us) : 0);
+}
+
+/* SD write check (run setting sdtest=write): in the gap before the first
+ * partition, and only over sectors that read as zeros (or as this test's
+ * own data), which it leaves as zeros.
+ * A single-block write, a multi-block write, a read-back compare. */
+#define WT_SECTOR 16384u
+#define WT_COUNT  64u           /* 32 KiB, sd_buf's size */
+
+static bool all_zero(const uint8_t *p, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        if (p[i])
+            return false;
+    return true;
+}
+
+static uint8_t pattern(size_t i)
+{
+    return (uint8_t)(i * 7 + (i >> 9));
+}
+
+/* Every sector zero or this test's own pattern (left by an interrupted run) */
+static bool ours(const uint8_t *p, size_t n)
+{
+    for (size_t sec = 0; sec < n; sec += 512) {
+        if (all_zero(p + sec, 512))
+            continue;
+        for (size_t i = sec; i < sec + 512; i++)
+            if (p[i] != pattern(i))
+                return false;
+    }
+    return true;
+}
+
+static void sd_write_check(void)
+{
+    const size_t bytes = WT_COUNT * 512;
+    if (sd_read_sectors(0, 1, sd_buf) || sd_buf[510] != 0x55 || sd_buf[511] != 0xaa) {
+        dev_log("sd write check: no MBR, not writing");
+        return;
+    }
+    uint32_t first = sd_buf[454] | sd_buf[455] << 8 | sd_buf[456] << 16 |
+                     (uint32_t)sd_buf[457] << 24;
+    if (sd_buf[450] == 0xee || first < WT_SECTOR + WT_COUNT) {
+        dev_log("sd write check: GPT or partition at %lu, not writing",
+                (unsigned long)first);
+        return;
+    }
+    if (sd_read_sectors(WT_SECTOR, WT_COUNT, sd_buf) || !ours(sd_buf, bytes)) {
+        dev_log("sd write check: %u+%u not zeros or this test's data, not writing",
+                WT_SECTOR, WT_COUNT);
+        return;
+    }
+    for (size_t i = 0; i < bytes; i++)
+        sd_buf[i] = pattern(i);
+    uint32_t t0 = dev_usec();
+    int rc = sd_write_sectors(WT_SECTOR, 1, sd_buf);
+    uint32_t single_us = dev_usec() - t0;
+    t0 = dev_usec();
+    if (rc == 0)
+        rc = sd_write_sectors(WT_SECTOR + 1, WT_COUNT - 1, sd_buf + 512);
+    uint32_t multi_us = dev_usec() - t0;
+    static uint8_t back[WT_COUNT * 512] __attribute__((aligned(4)));
+    int rrc = rc ? rc : sd_read_sectors(WT_SECTOR, WT_COUNT, back);
+    size_t bad = 0;
+    for (size_t i = 0; rrc == 0 && i < bytes; i++)
+        bad += back[i] != sd_buf[i];
+    dev_log("sd write: rc %d (1 block %lu us, %u blocks %lu us), read back rc %d, "
+            "%lu bytes differ", rc, (unsigned long)single_us, WT_COUNT - 1,
+            (unsigned long)multi_us, rrc, (unsigned long)bad);
+    memset(sd_buf, 0, bytes);
+    rc = sd_write_sectors(WT_SECTOR, WT_COUNT, sd_buf);
+    rrc = rc ? rc : sd_read_sectors(WT_SECTOR, WT_COUNT, back);
+    dev_log("sd restore zeros: rc %d, read back rc %d, %s", rc, rrc,
+            rrc == 0 && all_zero(back, bytes) ? "all zero" : "NOT ZERO");
+    printf("SD write: %s", bad == 0 && rrc == 0 ? "ok" : "FAILED");
 }
 
 /* The run config's key script, played in a thread of its own so the main
@@ -90,6 +168,9 @@ void main(void)
     printf("LCD %dx%d", LCD_WIDTH, LCD_HEIGHT);
     dev_log("version %s", RBVERSION);
     sd_check();
+    char v[8];
+    if (dev_config("sdtest", v, sizeof v) && !strcmp(v, "write"))
+        sd_write_check();
 
     if (dev_config("keys", keys_script, sizeof keys_script))
         create_thread(keys_thread, keys_stack, sizeof keys_stack, 0,

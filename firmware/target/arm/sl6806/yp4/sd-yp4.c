@@ -54,6 +54,7 @@
 #define EV_ERRORS_R3   0xbf80u      /* R3 has no CRC */
 #define EV_ACK_ALL     0xbfc6u
 #define EV_AUTOSTOP    (1u << 14)
+#define EV_BUSY_DONE   (1u << 13)   /* the card's busy time after a write ended */
 #define DMA_RX_DONE    (1u << 1)
 #define FIFOTH_ID      0x20070008u
 #define FIFOTH_XFER    0x1003000cu
@@ -127,6 +128,7 @@ static bool ready, busy;
 static uint32_t rca;
 static bool sdhc;                   /* block addresses (else bytes) */
 static long last_activity;
+static uint32_t fail_event, fail_cmd;   /* the last refused command */
 
 static void rmw(uint32_t a, uint32_t clear, uint32_t set)
 {
@@ -156,8 +158,11 @@ static int command(uint32_t cmd, uint32_t arg, uint32_t errors, uint32_t *resp)
         if (sl6806_usec() - t0 > POLL_US)
             return -2;
     REG(SD_EVENT) = ev & (EV_CMD_DONE | EV_ERRORS);
-    if (ev & errors)
+    if (ev & errors) {
+        fail_event = ev;
+        fail_cmd = cmd;
         return -3;
+    }
     if (resp)
         *resp = REG(SD_RESP(0));
     return 0;
@@ -342,8 +347,9 @@ static int transfer(uint32_t sector, uint8_t *buf, unsigned n, bool write)
         /* until the card has programmed the data */
         t0 = sl6806_usec();
         do {
-            if ((rc = command_r1(CMD13, rca << 16, &r)))
+            if ((rc = command(CMD13, rca << 16, EV_ERRORS & ~EV_BUSY_DONE, &r)))
                 goto stop;
+            if (r & R1_ERRORS) { rc = -4; goto stop; }
             if (sl6806_usec() - t0 > 1000000u) { rc = -33; goto stop; }
         } while (!(r & R1_READY) || R1_STATE(r) != R1_TRAN);
     }
@@ -375,9 +381,10 @@ static int sectors(sector_t start, int count, uint8_t *buf, bool write)
             memcpy(buf, bounce, n * BLOCK);
 #ifdef HAVE_DEVLOG
         if (rc)
-            dev_log("sd %s %lu+%u: rc %d event %08lx dma %08lx",
+            dev_log("sd %s %lu+%u: rc %d event %08lx dma %08lx (cmd %08lx event %08lx)",
                     write ? "write" : "read", (unsigned long)start, n, rc,
-                    (unsigned long)REG(SD_EVENT), (unsigned long)REG(SD_DMA_STAT));
+                    (unsigned long)REG(SD_EVENT), (unsigned long)REG(SD_DMA_STAT),
+                    (unsigned long)fail_cmd, (unsigned long)fail_event);
 #endif
         start += n;
         buf += n * BLOCK;

@@ -31,7 +31,7 @@
       Key scripts work (`--keys "U D L R M B S"`, M and B are new letters)
 - [ ] dev build: webcam frames (--shots), framebuffer read
 - [x] SD reads (2026-12-15): sd-yp4.c on host B, SDHC 64 GB, 4.9 MB/s at 12 MHz, 4 lines
-- [ ] SD writes: test on a scratch area of a card the user OKs (written, untested)
+- [x] SD writes (2026-12-15): ~3.1 MB/s; `--set sdtest=write` checks them in the gap before partition 1
 - [ ] SD speed: source 8 (PLL/2) clock and high-speed switch, as stock (rate of source 8 unknown)
 - [ ] FAT32 card for the full build: this card's partition is type 0x07 (exFAT/NTFS), which Rockbox can't read
 - [ ] SD hotswap and headphone detect (pads 1.6, 1.5)

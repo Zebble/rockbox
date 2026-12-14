@@ -170,6 +170,48 @@ static void flash_pads(void)
     REG(0x40081000) = (REG(0x40081000) & 0xff000000u) | 0x00222222u;
 }
 
+/* lcd=corners: 6 px strips along every edge, coloured in 4 px bands from
+ * FROM px off each corner inward (red, orange, yellow, green, cyan, blue,
+ * magenta, white: FROM to FROM + 31 px; lcdfrom=N, default 0), black
+ * before, grey beyond; the first band visible at a corner gives
+ * the corner's radius. A white tick marks the middle of each edge, to show
+ * whether the panel's first column and row are visible. */
+static void draw_corner_pattern(int from)
+{
+    static const unsigned bands[] = {
+        LCD_RGBPACK(255, 0, 0), LCD_RGBPACK(255, 128, 0), LCD_RGBPACK(255, 255, 0),
+        LCD_RGBPACK(0, 255, 0), LCD_RGBPACK(0, 255, 255), LCD_RGBPACK(0, 0, 255),
+        LCD_RGBPACK(255, 0, 255), LCD_RGBPACK(255, 255, 255),
+    };
+    const int strip = 6, n = ARRAYLEN(bands) * 4;
+    lcd_set_viewport(NULL);
+    lcd_set_background(LCD_BLACK);
+    lcd_clear_display();
+    for (int i = 0; i < LCD_WIDTH; i++) {      /* along the top and bottom */
+        int d = MIN(i, LCD_WIDTH - 1 - i) - from;
+        lcd_set_foreground(d < 0 ? LCD_BLACK : d < n ? bands[d / 4] : LCD_RGBPACK(96, 96, 96));
+        lcd_vline(i, 0, strip - 1);
+        lcd_vline(i, LCD_HEIGHT - strip, LCD_HEIGHT - 1);
+    }
+    for (int j = strip; j < LCD_HEIGHT - strip; j++) {  /* left and right */
+        int d = MIN(j, LCD_HEIGHT - 1 - j) - from;
+        lcd_set_foreground(d < 0 ? LCD_BLACK : d < n ? bands[d / 4] : LCD_RGBPACK(96, 96, 96));
+        lcd_hline(0, strip - 1, j);
+        lcd_hline(LCD_WIDTH - strip, LCD_WIDTH - 1, j);
+    }
+    lcd_set_foreground(LCD_WHITE);
+    lcd_fillrect(LCD_WIDTH / 2 - 1, 0, 2, 12);
+    lcd_fillrect(LCD_WIDTH / 2 - 1, LCD_HEIGHT - 12, 2, 12);
+    lcd_fillrect(0, LCD_HEIGHT / 2 - 1, 12, 2);
+    lcd_fillrect(LCD_WIDTH - 12, LCD_HEIGHT / 2 - 1, 12, 2);
+    lcd_putsxyf(40, 60, "corners: 4 px bands from");
+    lcd_putsxyf(40, 72, "%d px off each corner:", from);
+    lcd_putsxy(40, 84, "red orange");
+    lcd_putsxy(40, 96, "yellow green cyan blue");
+    lcd_putsxy(40, 108, "magenta white, then grey");
+    lcd_update();
+}
+
 void main(void) NORETURN_ATTR;
 void main(void)
 {
@@ -190,6 +232,16 @@ void main(void)
     sleep(HZ);
 
     reset_screen();
+    /* text clear of the rounded corners (LCD_UI_INSET_*, config/yp4.h) */
+    static struct viewport text_vp = {
+        .x = LCD_UI_INSET_X, .y = LCD_UI_INSET_Y,
+        .width = LCD_WIDTH - 2 * LCD_UI_INSET_X,
+        .height = LCD_HEIGHT - 2 * LCD_UI_INSET_Y,
+        .font = FONT_SYSFIXED, .drawmode = DRMODE_SOLID,
+    };
+    lcd_set_viewport(&text_vp);
+    lcd_set_foreground(LCD_WHITE);
+    lcd_set_background(LCD_BLACK);
     printf("Rockbox on the YP4");
     printf("Version %s", RBVERSION);
     printf("%s", MODEL_NAME);
@@ -225,6 +277,14 @@ void main(void)
     if (dev_config("crash", v, sizeof v) && !strcmp(v, "fault")) {
         dev_log("crash: undefined instruction");
         __asm__ volatile ("udf #0");
+    }
+
+    if (dev_config("lcd", v, sizeof v) && !strcmp(v, "corners")) {
+        char f[8];
+        draw_corner_pattern(dev_config("lcdfrom", f, sizeof f) ? atoi(f) : 0);
+        while (!yp4_dev_return_due())
+            sleep(HZ / 10);
+        yp4_dev_return_to_host();
     }
 
     yp4_dev_start_keys();

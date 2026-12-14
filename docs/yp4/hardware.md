@@ -398,6 +398,15 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
 Trust: "stock" = read from stock firmware by the analyst; GUESS = inferred.
 Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
 
+- **The visible display has rounded corners** (user, 2026-12-14): the panel
+  itself, not only the case. MEASURED (bring-up `lcd=corners`, colour bands
+  along each edge, photos): all four corners alike; the edge row/column is
+  visible from ~56-63 px from the corner, the row/column 6 px in from ~44
+  px; fits a circle of radius ~60-64 px. Hidden width at depth y for r = 64:
+  y 0: 64, 6: 37, 12: 27, 20: 18, 32: 9, 48: 2 px. Column 0 and row 0 are
+  visible mid-edge: no offset (the cut-off panic text was the corners).
+  The UI insets (config/yp4.h) follow from r = 64: status bar 4 px down and
+  44 px in, UI viewport 14 px in and 20 px from the top and bottom edges.
 - Panel: GC9307, 240 x 296, column/row offsets 0. Stock installs it as a
   fixed choice; its ID read (DCS 0xDC, 4 bytes) is printed, not compared.
   The ST7388 code is bootloader-only, for a different 320 x 385 panel. (stock)
@@ -514,6 +523,15 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
 - MEASURED: switching the source with the clock gated (bit 0 clear) or with
   the window on stalls the bus; so does source field 1 (clock id 8, off
   after the ROM's PLL set-up).
+- MEASURED: the ROM's flash commands (`init` included) rewrite only the
+  divider of 0x400800a0, not the source: returning to ROM USB with the PLL
+  source left the flash at PLL / 2 = 96 MHz, and a program pass then failed
+  verify on every sector (the rest of the flash was unharmed, checked against
+  the backup). Rockbox restores source 0, divider 2 and single-line reads
+  from SRAM before it returns (sl6806_flash_rom_state).
+- The settings sector 0x3FC000 grows by appended records between dumps
+  (bytes only go from erased to written, repeating older records' data):
+  LIKELY the stock bootloader logs a record at boot.
 - MEASURED: after a replug the controller is off (its registers and
   0x400800a0 read 0): any window read or command stalls the bus. `arb yp4
   run` therefore always sends the ROM's `init` before launching.

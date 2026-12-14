@@ -252,13 +252,14 @@ char* sb_create_from_settings(enum screen_type screen)
     /* setup the inbuilt statusbar */
     if (bar_position != STATUSBAR_OFF)
     {
-        int y = 0, height = STATUSBAR_HEIGHT;
+        int y = LCD_SB_INSET_Y, height = STATUSBAR_HEIGHT;
         if (bar_position == STATUSBAR_BOTTOM)
         {
-            y = screens[screen].lcdheight - STATUSBAR_HEIGHT;
+            y = screens[screen].lcdheight - STATUSBAR_HEIGHT - LCD_SB_INSET_Y;
         }
-        len = snprintf(ptr, remaining, "%%V(0,%d,-,%d,0)\n%%wi\n",
-                       y, height);
+        len = snprintf(ptr, remaining, "%%V(%d,%d,%d,%d,0)\n%%wi\n",
+                       LCD_SB_INSET_X, y,
+                       screens[screen].lcdwidth - 2 * LCD_SB_INSET_X, height);
         remaining -= len;
         ptr += len;
     }
@@ -305,20 +306,16 @@ char* sb_create_from_settings(enum screen_type screen)
 
     if (!ptr2[0] || ptr2[0] == '-')
     {
-        int y = 0, height;
-        switch (bar_position)
-        {
-            case STATUSBAR_TOP:
-                y = STATUSBAR_HEIGHT;
-                /* Fallthrough */
-            case STATUSBAR_BOTTOM:
-                height = screens[screen].lcdheight - STATUSBAR_HEIGHT;
-                break;
-            default:
-                height = screens[screen].lcdheight;
-        }
-        len = snprintf(ptr, remaining, "%%ax%%Vi(-,0,%d,-,%d,1)\n",
-                       y, height);
+        /* clear of the status bar and of the corners */
+        int bar = LCD_SB_INSET_Y + STATUSBAR_HEIGHT;
+        int top = bar_position == STATUSBAR_TOP ? MAX(bar, LCD_UI_INSET_Y)
+                                                : LCD_UI_INSET_Y;
+        int bottom = bar_position == STATUSBAR_BOTTOM ? MAX(bar, LCD_UI_INSET_Y)
+                                                      : LCD_UI_INSET_Y;
+        len = snprintf(ptr, remaining, "%%ax%%Vi(-,%d,%d,%d,%d,1)\n",
+                       LCD_UI_INSET_X, top,
+                       screens[screen].lcdwidth - 2 * LCD_UI_INSET_X,
+                       screens[screen].lcdheight - top - bottom);
     }
     return buf;
 }

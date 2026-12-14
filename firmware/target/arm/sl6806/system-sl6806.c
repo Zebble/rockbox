@@ -1,10 +1,14 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* SL6806 system support: the tick on SysTick, delays on the 1 MHz counter.
- * Clocks stay as the boot ROM leaves them (64 MHz, measured). */
+ * Clocks stay as the boot ROM leaves them (64 MHz, measured), apart from
+ * the flash controller's (flash-sl6806.c). */
 #include "config.h"
 #include "system.h"
 #include "tick.h"
 #include "cpu.h"
+#ifndef BOOTLOADER
+#include "flash-sl6806.h"
+#endif
 #ifdef YP4_DEV
 #include "dev-yp4.h"
 #include "devlog.h"
@@ -121,6 +125,9 @@ void sl6806_return_to_rom(void)
     }
     *(volatile uint8_t *)USB_POWER &= ~USB_POWER_SOFTCONN;
     udelay(500000);
+#ifndef BOOTLOADER
+    sl6806_flash_rom_state();
+#endif
 
     REG(SL6806_SCB_VTOR) = ROM_VECTORS_SRAM;
     __asm__ volatile ("dsb\n isb" ::: "memory");

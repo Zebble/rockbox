@@ -184,6 +184,18 @@ struct frame_buffer_t {
 /* flags set by viewport_set_defaults() */
 #define VP_DEFAULT_FLAGS (VP_FLAG_VP_DIRTY)
 
+/* Insets for panels whose visible area has rounded corners (target
+ * config): the built-in status bar LCD_SB_INSET_Y from its edge and
+ * LCD_SB_INSET_X in from both sides; the UI viewport (and the panic
+ * screen) LCD_UI_INSET_X in from the sides and at least LCD_UI_INSET_Y
+ * from the top and bottom edges */
+#ifndef LCD_SB_INSET_X
+#define LCD_SB_INSET_X 0
+#define LCD_SB_INSET_Y 0
+#define LCD_UI_INSET_X 0
+#define LCD_UI_INSET_Y 0
+#endif
+
 struct viewport {
     int x;
     int y;

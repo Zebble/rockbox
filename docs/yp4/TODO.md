@@ -91,5 +91,9 @@
 - [ ] Boot without USB: header + stub in the FIRM slot for the stock bootloader (xip-facts Q4)
 - [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
 - [ ] Audio driver (now a silent sink that keeps playback timing), USB, user timer, debug screens
-- [ ] Panic text: the leftmost columns are cut off on the panel (column offset?)
+- [x] Rounded display corners measured (2026-12-14): radius ~60-64 px, no column offset
+      (hardware.md, Panel)
+- [x] UI clear of the corners (2026-12-14): LCD_SB_INSET_* / LCD_UI_INSET_* (config/yp4.h) inset
+      the built-in status bar and UI viewport, the panic screen and the bring-up text
+- [ ] Themes and the WPS: a theme's own viewports ignore the insets; the built-in WPS untested
 

@@ -46,6 +46,14 @@
 #define LCD_HEIGHT 296
 #define LCD_DPI    160      /* GUESS: ~1.9" panel */
 #define LCD_DEPTH  16
+
+/* The visible area has rounded corners, radius ~60-64 px (hardware.md,
+ * Panel): the built-in layout keeps the status bar and the UI viewport
+ * clear of them (apps/gui/statusbar-skinned.c) */
+#define LCD_SB_INSET_X 44   /* hidden width 4 px below the edge: 42 */
+#define LCD_SB_INSET_Y 4
+#define LCD_UI_INSET_X 14   /* hidden width 20 px from the edge: 18 */
+#define LCD_UI_INSET_Y 20
 #define LCD_PIXELFORMAT RGB565
 #define HAVE_LCD_COLOR
 #define HAVE_LCD_BITMAP

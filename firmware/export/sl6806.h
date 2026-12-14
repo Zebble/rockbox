@@ -47,6 +47,7 @@
 #define SL6806_SFC_WINDOW  0x30000020   /* window read command word */
 #define SL6806_SFC_WINDOW_ON (1u << 25)
 #define SL6806_SFC_READ_QUAD 0x00a6bdebu /* 0xeb, 4 lines, 6 dummy cycles */
+#define SL6806_SFC_READ_SINGLE 0x00a09503u /* 0x03, 1 line: the ROM init's */
 #define SL6806_SFC_TIMING  0x30000024   /* 0x30: window serves all 4 MiB
                                            (meaning unknown, measured) */
 #define SL6806_CLK_SFC     0x400800a0   /* bit 0 on, [5:4] source, [11:8] divider - 1 */
@@ -55,6 +56,7 @@
 #define SL6806_CLK_SFC_SRC_PLL1 (3u << 4) /* PLL1: 192 MHz in ROM USB */
 #define SL6806_CLK_SFC_DIV (0xfu << 8)
 #define SL6806_SFC_PLL_DIV 4            /* 48 MHz; 64 MHz misreads (measured) */
+#define SL6806_SFC_ROM_DIV 2            /* the ROM init's: crystal / 2 = 12 MHz */
 
 /* Clock control */
 #define SL6806_CLK_LCD_A   0x40080064   /* bit 15: LCDC (GUESS: gate) */

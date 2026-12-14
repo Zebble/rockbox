@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include "config.h"
 #include "cpu.h"
+#include "system.h"
 #include "flash-sl6806.h"
 
 #define REG(a) (*(volatile uint32_t *)(a))
@@ -110,4 +111,25 @@ void sl6806_flash_fast(void)
     REG(SL6806_SFC_WINDOW) = SL6806_SFC_READ_QUAD;
     REG(SL6806_SFC_WINDOW) = SL6806_SFC_READ_QUAD | SL6806_SFC_WINDOW_ON;
     __asm__ volatile ("dsb\n isb" ::: "memory");
+}
+
+/* Back to the state the ROM's `init` gives (single-line 0x03 reads on the
+ * crystal / 2), before returning to ROM USB: the ROM's flash commands
+ * rewrite only the divider, so a PLL source left here would run them at
+ * PLL / 2 = 96 MHz (measured: every sector then fails verify) */
+__attribute__((section(".icode.flash_rom")))
+void sl6806_flash_rom_state(void)
+{
+    int old = disable_irq_save();
+    REG(SL6806_SFC_WINDOW) &= ~SL6806_SFC_WINDOW_ON;
+    /* the source back with the clock on, then the divider */
+    REG(SL6806_CLK_SFC) &= ~SL6806_CLK_SFC_SRC;
+    REG(SL6806_CLK_SFC) &= ~SL6806_CLK_SFC_ON;
+    REG(SL6806_CLK_SFC) = (REG(SL6806_CLK_SFC) & ~SL6806_CLK_SFC_DIV) |
+                          ((SL6806_SFC_ROM_DIV - 1) << 8);
+    REG(SL6806_CLK_SFC) |= SL6806_CLK_SFC_ON;
+    REG(SL6806_SFC_WINDOW) = SL6806_SFC_READ_SINGLE;
+    REG(SL6806_SFC_WINDOW) = SL6806_SFC_READ_SINGLE | SL6806_SFC_WINDOW_ON;
+    __asm__ volatile ("dsb\n isb" ::: "memory");
+    restore_irq(old);
 }

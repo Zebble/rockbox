@@ -45,7 +45,7 @@ char panic_buf[128];
 static char panic_buf[128];
 #endif
 
-#define LINECHARS (LCD_WIDTH/SYSFONT_WIDTH) - 2
+#define LINECHARS ((LCD_WIDTH - 2 * LCD_UI_INSET_X)/SYSFONT_WIDTH) - 2
 
 #if defined(CPU_ARM) && defined(HAVE_RB_BACKTRACE)
 void panicf_f( const char *fmt, ...) USED_ATTR;
@@ -107,6 +107,19 @@ void panicf( const char *fmt, ...)
 #endif
 
     lcd_clear_display();
+#if LCD_UI_INSET_X || LCD_UI_INSET_Y
+    /* clear of rounded corners */
+    static struct viewport panic_vp = {
+        .x = LCD_UI_INSET_X, .y = LCD_UI_INSET_Y,
+        .width = LCD_WIDTH - 2 * LCD_UI_INSET_X,
+        .height = LCD_HEIGHT - 2 * LCD_UI_INSET_Y,
+        .font = FONT_SYSFIXED, .drawmode = DRMODE_SOLID,
+    };
+    lcd_set_viewport(&panic_vp);
+#if LCD_DEPTH > 1
+    lcd_set_drawinfo(DRMODE_SOLID, LCD_BLACK, LCD_WHITE);
+#endif
+#endif
     lcd_setfont(FONT_SYSFIXED);
     lcd_puts(1, y++, (unsigned char *) "*PANIC* (" RBVERSION ")");
     {

@@ -2042,6 +2042,9 @@ void dev_boot(void)
     char unplug[8];
     if (dev_config("play", v, sizeof v) && !dev_config("unplug", unplug, sizeof unplug))
         play(v);
+    /* browse=PATH: the file browser opens with PATH selected */
+    if (dev_config("browse", v, sizeof v))
+        ui_run_post("@browse:%s", v);
     if (dev_config("monitor", v, sizeof v)) {
         monitor_seconds = atoi(v);
         create_thread(monitor_thread, monitor_stack, sizeof monitor_stack, 0,

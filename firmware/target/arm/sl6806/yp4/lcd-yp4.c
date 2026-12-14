@@ -8,6 +8,7 @@
 #include "system.h"
 #include "lcd.h"
 #include "kernel.h"
+#include "devlog.h"
 #include "cpu.h"
 
 
@@ -81,7 +82,33 @@ static bool wait_status(uint32_t mask, uint32_t want)
         if ((REG(LCD_STATUS) & mask) == want)
             return true;
     lcd_failed = true;
+    dev_log("lcd: status %08lx timed out (want %08lx of %08lx): off",
+            (unsigned long)REG(LCD_STATUS), (unsigned long)want, (unsigned long)mask);
     return false;
+}
+
+static bool can_yield(void)
+{
+    return current_tick > 0 && irq_enabled() && get_interrupt_number() == 0;
+}
+
+/* The controller is one thread's at a time: a frame's DMA yields (below),
+ * and another thread (the scroll thread, the backlight's lcd_enable) must
+ * not reprogram it meanwhile; doing so locked up the screen in the file
+ * browser. Threads are not preempted, so test-and-set needs no atomics. */
+static bool lcd_busy;
+
+static void lcd_lock(void)
+{
+    if (can_yield())
+        while (lcd_busy)
+            yield();
+    lcd_busy = true;
+}
+
+static void lcd_unlock(void)
+{
+    lcd_busy = false;
 }
 
 /* A frame's DMA: ~8 ms a 64 KiB chunk, which needs no CPU. From a thread
@@ -90,14 +117,16 @@ static bool wait_status(uint32_t mask, uint32_t want)
  * UI thread at 67% of the CPU); else (boot, IRQs off, a panic) poll. */
 static bool wait_dma_done(void)
 {
-    bool can_yield = current_tick > 0 && irq_enabled() && get_interrupt_number() == 0;
+    bool yield_ok = can_yield();
     uint32_t t0 = sl6806_usec();
     while (!(REG(LCD_STATUS) & STATUS_DONE)) {
         if (sl6806_usec() - t0 > 200000) {
             lcd_failed = true;
+            dev_log("lcd: frame DMA timed out (status %08lx): off",
+                    (unsigned long)REG(LCD_STATUS));
             return false;
         }
-        if (can_yield)
+        if (yield_ok)
             yield();
     }
     return true;
@@ -223,18 +252,22 @@ void lcd_enable(bool enable)
     if (enable == lcd_on)
         return;
     if (enable) {
+        lcd_lock();
         lcd_cmd(DCS_SLEEP_OUT);
         mdelay(120);
         lcd_cmd(DCS_DISPLAY_ON);
         mdelay(10);
+        lcd_unlock();
         lcd_on = true;
         send_event(LCD_EVENT_ACTIVATION, NULL);
         lcd_update();
     } else {
+        lcd_lock();
         lcd_cmd(DCS_DISPLAY_OFF);
         mdelay(10);
         lcd_cmd(0x10);  /* sleep in */
         mdelay(120);
+        lcd_unlock();
         lcd_on = false;
     }
 }
@@ -302,6 +335,11 @@ void lcd_update_rect(int x, int y, int w, int h)
     if (y + h > LCD_HEIGHT) h = LCD_HEIGHT - y;
     if (h <= 0)
         return;
+    lcd_lock();
+    if (!lcd_on || lcd_failed) {    /* turned off while this waited */
+        lcd_unlock();
+        return;
+    }
     set_window(0, y, LCD_WIDTH, h);
     REG(LCD_CTRL) = (REG(LCD_CTRL) & ~CTRL_PIXEL) | CTRL_PIXEL_16;
     const uint8_t *p = (const uint8_t *)FBADDR(0, y);
@@ -314,6 +352,7 @@ void lcd_update_rect(int x, int y, int w, int h)
     }
     /* Back to byte transfers for commands */
     REG(LCD_CTRL) &= ~(CTRL_PIXEL | CTRL_CHAIN);
+    lcd_unlock();
 }
 
 void lcd_update(void)

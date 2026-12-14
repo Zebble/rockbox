@@ -125,12 +125,14 @@ unsigned long yp4_idle_us;
 static unsigned long thread_us[MAXTHREADS + 1], account_t0;
 /* each thread's longest run without yielding, and when (ms since boot) */
 static unsigned long slice_max[MAXTHREADS + 1], slice_at[MAXTHREADS + 1];
+static unsigned long thread_runs[MAXTHREADS + 1];
 
 void thread_cpu_account(int slot)
 {
     unsigned long now = sl6806_usec(), d = now - account_t0;
     int i = slot < 0 ? MAXTHREADS : slot;
     thread_us[i] += d;
+    thread_runs[i]++;
     if (slot >= 0 && d > slice_max[i]) {
         slice_max[i] = d;
         slice_at[i] = now / 1000;
@@ -143,7 +145,9 @@ static void load_log(int secs)
 {
     static unsigned long before[MAXTHREADS + 1];
     unsigned long i0 = yp4_idle_us, t0 = sl6806_usec();
+    static unsigned long runs0[MAXTHREADS + 1];
     memcpy(before, thread_us, sizeof before);
+    memcpy(runs0, thread_runs, sizeof runs0);
     memset(slice_max, 0, sizeof slice_max);
     sleep(secs * HZ);
     unsigned long all = sl6806_usec() - t0, idle = yp4_idle_us - i0;
@@ -153,12 +157,27 @@ static void load_log(int secs)
         unsigned long us = thread_us[i] - before[i];
         if (i == MAXTHREADS)
             us -= idle;
-        if (us * 200 < all)
+        unsigned long runs = thread_runs[i] - runs0[i];
+        if (us * 200 < all && runs == 0)
             continue;
         const char *name = i == MAXTHREADS ? "(scheduler)" : __thread_slot_entry(i)->name;
-        dev_log("  %-12s %2lu.%lu%%, longest run %lu us at %lu ms", name ? name : "?",
-                us * 100 / all, us * 1000 / all % 10, slice_max[i], slice_at[i]);
+        dev_log("  %-12s %2lu.%lu%%, %lu runs, longest %lu us at %lu ms", name ? name : "?",
+                us * 100 / all, us * 1000 / all % 10, runs, slice_max[i], slice_at[i]);
     }
+}
+
+static long race_end;
+static unsigned long race_strips;
+static long race_stack[DEFAULT_STACK_SIZE / sizeof(long)];
+
+static void lcd_race_thread(void)
+{
+    while (TIME_BEFORE(current_tick, race_end)) {
+        lcd_update_rect(0, 100, LCD_WIDTH, 16);
+        race_strips++;
+        sleep(1);
+    }
+    thread_exit();
 }
 
 static void heap_log(void)
@@ -300,6 +319,23 @@ static void watch_thread(void)
      * off and then on */
     if (dev_config("xip", v, sizeof v) && !strcmp(v, "bench"))
         xip_bench();
+
+    /* lcd=race: two threads updating the screen at once for 10 s (a frame's
+     * DMA yields; the driver's lock keeps them apart) */
+    if (dev_config("lcd", v, sizeof v) && !strcmp(v, "race")) {
+        sleep(3 * HZ);
+        race_end = current_tick + 10 * HZ;
+        create_thread(lcd_race_thread, race_stack, sizeof race_stack, 0,
+                      "lcdrace" IF_PRIO(, PRIORITY_USER_INTERFACE) IF_COP(, CPU));
+        unsigned long n = 0;
+        while (TIME_BEFORE(current_tick, race_end)) {
+            lcd_update();
+            n++;
+            sleep(1);
+        }
+        sleep(HZ / 5);
+        dev_log("lcd race: %lu full updates, %lu strips", n, race_strips);
+    }
 
     /* lcd=bench: time full-screen updates */
     if (dev_config("lcd", v, sizeof v) && !strcmp(v, "bench")) {

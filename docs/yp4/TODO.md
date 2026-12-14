@@ -20,7 +20,7 @@
       C service payload (INFO/READ32/WRITE32/PMU/RESET), charger guard + battery, flash via ROM commands
       inside [0x10000, 0x3FB000), verify, stock, boot, rom. Tested 2026-12-14: state, pmu, battery OK
 - [x] Reason-7 USB download characterised: INQUIRY only, vendor commands fail and wedge it (2026-12-14). Not a return path
-- [ ] BLOCKER for the dev loop: a software way into direct ROM USB (vendor commands) from our own firmware.
+- [x] (solved, see Phase 3) a software way into direct ROM USB (vendor commands) from our own firmware.
       Analyst: which ROM routine/state serves download with the vendor handler (ROM 0x3d750? userfn?); then test from a payload
 - [x] arb yp4 verify on hardware: 7 s for 1024 sectors; only 0x3FB000 (tool scratch) and 0x3FC000 (PSMP) differ
 - [x] arb yp4 boot on hardware: stock is back on USB in ~8 s (serial 20221008000002)
@@ -33,7 +33,9 @@
       GC9307 and the tick counting (user saw it). Clean lcd-yp4.c (PIO), SysTick tick, udelay on the
       1 MHz counter, backlight pad 1.3. Stand-ins: RAM disk, no keys, no battery reading
 - [ ] LCD: DMA push, backlight PWM
-- [ ] Software return to ROM USB (else every run ends with M + replug)
+- [x] Software return to ROM USB (2026-12-14): drop SOFTCONN, ROM context, loop on the ROM probe 0x3cbec.
+      3/3 returns, ~2 s. Strap-pad drive does NOT work (ROM re-muxes pad 1.9)
+- [ ] Return on a hang: a watchdog that resets into ... (a chip reset boots flash: needs a FIRM stub or PMU path)
 - [ ] Main (apps) build from SRAM: fits? (1 MiB SRAM, no XIP setup yet)
 - [ ] Keys: ladder ADC (channels 0, 2, 3, 9) and M on pad 1.9
 - [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback

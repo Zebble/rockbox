@@ -194,6 +194,21 @@ flash 0x60). CONFIRMED = the analyst saw the read/compare; LIKELY = inferred.
   different serial: the serial check is what tells them apart. Stock UI
   on screen (seen by the user).
 
+- **Software return to ROM USB, MEASURED 2026-12-14** (sl6806_return_to_rom,
+  system-sl6806.c): first try, strap pad 1.9 driven low as a GPIO output
+  and a jump to the ROM reset vector: the ROM booted flash (stock). In ROM
+  USB pad 1.9 is on mux 3, so the ROM sets the pad up itself and our drive
+  is lost; 0x400F0060 read 0 (not the bypass). Working: IRQs off, NVIC
+  cleared, USB POWER.SOFTCONN (0x40040001 bit 6, set in ROM USB: POWER
+  read 0x41) cleared for 0.5 s, VTOR = 0x800000 (the ROM's SRAM table),
+  MSP = ROM vector 0 (0x806000), CONTROL = 0, IRQs on, then call the ROM's
+  probe 0x3cbec in a loop. A new ROM device (serial 20220320000001)
+  enumerates ~2 s later; state, load and verify (flash commands) all work
+  there. Repeated 3 times in a row. The image must stay intact while the
+  probe runs (it lives at 0x810000+, the ROM below 0x806000).
+- MUSB-style USB controller at 0x40040000 (FADDR byte 0 = the host's
+  address, POWER byte 1). (measured)
+
 Ways back, in order of robustness:
 1. M + USB at power-on (ROM strap; survives any flash content).
 2. A broken boot header or bootloader CRC -> the ROM stays in its probe.

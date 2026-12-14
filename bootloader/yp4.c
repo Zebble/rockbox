@@ -15,6 +15,8 @@
 
 void show_logo(void);
 
+#define RETURN_SECONDS 10
+
 void main(void) NORETURN_ATTR;
 void main(void)
 {
@@ -38,10 +40,17 @@ void main(void)
     printf("%s", MODEL_NAME);
     printf("LCD %dx%d", LCD_WIDTH, LCD_HEIGHT);
 
-    for (;;) {
+    /* Then back to ROM USB, so the host can load the next image. */
+    long end = current_tick + RETURN_SECONDS * HZ;
+    while (TIME_BEFORE(current_tick, end)) {
         lcd_putsf(0, 6, "tick %ld  (%ld s)", current_tick,
                   current_tick / HZ);
+        lcd_putsf(0, 7, "ROM USB in %ld s  ",
+                  (end - current_tick + HZ - 1) / HZ);
         lcd_update();
         sleep(HZ / 2);
     }
+    lcd_putsf(0, 7, "returning to ROM USB");
+    lcd_update();
+    sl6806_return_to_rom();
 }

@@ -2,6 +2,8 @@
 /* An SL6806 image run from SRAM: everything from SL6806_LOAD_BASE; the
  * host loads the sections with data in them and starts reset_handler. */
 #include "cpu.h"
+#define YP4_DEV_LAYOUT_ONLY  /* the addresses, not the C declarations */
+#include "dev-yp4.h"
 
 ENTRY(reset_handler)
 OUTPUT_FORMAT(elf32-littlearm)
@@ -10,8 +12,9 @@ STARTUP(target/arm/sl6806/crt0-sl6806.o)
 
 MEMORY
 {
+    /* up to the dev block (dev-yp4.h), which the image never links into */
     SRAM (rwx) : ORIGIN = SL6806_LOAD_BASE,
-                 LENGTH = SL6806_SRAM_BASE + SL6806_SRAM_SIZE - SL6806_LOAD_BASE
+                 LENGTH = YP4_DEV_BLOCK - SL6806_LOAD_BASE
 }
 
 SECTIONS
@@ -21,9 +24,11 @@ SECTIONS
     {
         KEEP(*(.vectors.arm));
         KEEP(*(.vectors.platform));
+        __text_start = .;
         *(.init*);
         *(.text*);
         *(.icode*);
+        __text_end = .;
     } > SRAM
 
     .rodata :

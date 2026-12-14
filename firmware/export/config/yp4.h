@@ -7,6 +7,13 @@
 #define MODEL_NUMBER 254
 
 #define CONFIG_CPU SL6806
+
+/* Bring-up: every build is a dev build (dev-yp4.c): run config and log
+ * ring in the dev block, return to ROM USB after the run's time. */
+#define YP4_DEV
+#ifdef YP4_DEV
+#define HAVE_DEVLOG
+#endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
 #define CPU_FREQ 64000000
 #ifndef SIMULATOR

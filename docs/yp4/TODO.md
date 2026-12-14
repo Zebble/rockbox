@@ -24,7 +24,11 @@
       Analyst: which ROM routine/state serves download with the vendor handler (ROM 0x3d750? userfn?); then test from a payload
 - [x] arb yp4 verify on hardware: 7 s for 1024 sectors; only 0x3FB000 (tool scratch) and 0x3FC000 (PSMP) differ
 - [x] arb yp4 boot on hardware: stock is back on USB in ~8 s (serial 20221008000002)
-- [ ] dev build: run config, log ring, timed return, key script
+- [x] dev build (YP4_DEV, 2026-12-15): dev block = top 64 KiB of SRAM (0x8F0000; dev-yp4.h,
+      host devblock.py): run config (return=), log ring, timed return to ROM USB.
+      `arb yp4 run IMAGE SECONDS` and `arb yp4 log` work: 8 s run back in 8.0 s, 10.8 s round trip
+- [ ] dev build: key script (needs the key driver), webcam frames (--shots), framebuffer read
+- [ ] the dev shell on USB serial (needs a USB device driver)
 ## Phase 3: first driver
 - [x] Panel bring-up from ROM USB (arb yp4 lcd, 2026-12-14): GC9307 240x296 lit, bars upright, colours and
       byte order right; backlight = pad 1.3 high. PIO only

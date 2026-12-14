@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* YP4 dev build: the dev block (dev-yp4.h) holds the run config and the
+ * log ring; the return to the host is sl6806_return_to_rom(). */
+#include "config.h"
+#include "system.h"
+#include "kernel.h"
+#include "devlog.h"
+#include "dev-yp4.h"
+#include <stdlib.h>
+#include <string.h>
+
+struct log_header {
+    uint32_t magic;
+    uint32_t head;          /* bytes ever written; data[head % size] next */
+    uint32_t size;
+    uint32_t boots;
+};
+
+#define CFG_MAGIC_WORD (*(volatile uint32_t *)YP4_DEV_CFG)
+#define CFG_TEXT       ((const char *)(YP4_DEV_CFG + 4))
+#define LOG_HEADER     ((struct log_header *)YP4_DEV_LOG)
+#define LOG_RING       ((char *)(YP4_DEV_LOG + YP4_DEV_LOG_HEADER))
+
+static char config[YP4_DEV_CFG_BYTES];      /* this boot's copy */
+static bool have_config;
+static long return_tick;
+static volatile bool return_asked;
+
+bool dev_config(const char *key, char *buf, size_t size)
+{
+    return have_config &&
+           devlog_config_find(config, sizeof config, key, buf, size);
+}
+
+void yp4_dev_init(void)
+{
+    struct log_header *h = LOG_HEADER;
+
+    /* The config is taken once: a later boot without the host ignores it. */
+    if (CFG_MAGIC_WORD == YP4_DEV_CFG_MAGIC) {
+        memcpy(config, CFG_TEXT, sizeof config - 1);
+        config[sizeof config - 1] = '\0';
+        CFG_MAGIC_WORD = 0;
+        have_config = true;
+    }
+    /* A new header from the host (or none): a fresh ring. */
+    if (h->magic != YP4_DEV_LOG_MAGIC || h->size != YP4_DEV_RING_BYTES) {
+        h->magic = YP4_DEV_LOG_MAGIC;
+        h->head = 0;
+        h->size = YP4_DEV_RING_BYTES;
+        h->boots = 0;
+    }
+    h->boots++;
+    devlog_init(&h->head, LOG_RING, YP4_DEV_RING_BYTES);
+
+    char v[12];
+    unsigned seconds = YP4_DEV_DEFAULT_RETURN_S;
+    if (dev_config("return", v, sizeof v))
+        seconds = atoi(v);
+    return_tick = seconds ? current_tick + (long)seconds * HZ : 0;
+    dev_log("--- boot %lu --- %s, run config %s, return %s%u s",
+            (unsigned long)h->boots, MODEL_NAME,
+            have_config ? "from the host" : "none",
+            seconds ? "after " : "never (0) ", seconds);
+}
+
+bool yp4_dev_return_due(void)
+{
+    return return_asked ||
+           (return_tick && TIME_AFTER(current_tick, return_tick));
+}
+
+void yp4_dev_return_to_host(void)
+{
+    dev_log("%s %ld", YP4_DEV_RETURN_LINE, current_tick);
+    sl6806_return_to_rom();
+}
+
+void dev_feed(void)
+{
+}
+
+void dev_return(void)
+{
+    return_asked = true;
+}
+
+void dev_return_now(void)
+{
+    yp4_dev_return_to_host();
+}
+
+bool dev_code_address(uint32_t addr)
+{
+    extern char __text_start[], __text_end[];
+    return addr >= (uint32_t)__text_start && addr < (uint32_t)__text_end;
+}
+
+unsigned dev_trace_copy(uint32_t *out, unsigned n)
+{
+    (void)out; (void)n;
+    return 0;
+}
+
+uint32_t dev_usec(void)
+{
+    return sl6806_usec();
+}
+
+void dev_target_boot(void)
+{
+}
+
+const struct dev_cmd *dev_target_cmd(size_t i)
+{
+    (void)i;
+    return NULL;
+}

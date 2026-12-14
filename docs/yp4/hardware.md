@@ -271,7 +271,10 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   works with these facts.** Pads, clock steps, controller words, pin select,
   reset pulse and init table as below, PIO only: all 90 init transfers and
   the 35,520 pixel transfers completed (PIO full screen ~0.7 s incl. USB);
-  bars visible. Backlight: pad 1.3 as GPIO output HIGH = on (dark before,
+  bars visible. From SRAM (Rockbox lcd-yp4.c, PIO, CPU 64 MHz, measured
+  2026-12-15 in the dev log): lcd_init 261 ms (incl. the reset and init
+  delays), a full-screen lcd_update 94.6 ms (~10 frames/s): DMA is worth it.
+  Backlight: pad 1.3 as GPIO output HIGH = on (dark before,
   bars visible after; seen by the user). +0x20 [21:20] = 0, pixels sent
   high byte first.
   Picture check (user, screen held normally): bands red, green, blue, white

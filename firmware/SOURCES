@@ -2102,6 +2102,9 @@ target/arm/sl6806/yp4/lcd-yp4.c
 target/arm/sl6806/yp4/backlight-yp4.c
 target/arm/sl6806/yp4/button-yp4.c
 target/arm/sl6806/yp4/power-yp4.c
+#ifdef YP4_DEV
+target/arm/sl6806/yp4/dev-yp4.c
+#endif
 #endif /* SL6806 */
 
 #if defined(ECHO_R1)

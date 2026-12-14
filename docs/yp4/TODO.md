@@ -86,9 +86,10 @@
 - [x] Flash speed (2026-12-14): quad 0xeb at 48 MHz, set at reset from SRAM (flash-sl6806.c);
       window reads ~6x the single-line 12 MHz rate
 - [ ] Flash at 64 MHz (stock's): misreads with SFC+0x24 = 0x30/0x40/0x50; try SFC+0x00 = 0x41
-- [ ] Flash set-up assumes ROM USB clocks (PLL1 192 MHz); a stock-bootloader boot needs its own
 - [ ] SRAM cache block at 0x30000800 (xip-facts Q9): stock enables it; untried
-- [ ] Boot without USB: header + stub in the FIRM slot for the stock bootloader (xip-facts Q4)
+- [x] Boot without USB (2026-12-14): the stock bootloader starts Rockbox from the FIRM slot,
+      on USB or battery; panics, faults and power_off reboot into it when no host started the run
+- [ ] Power-off: which PMU write turns the player off (power_off reboots for now)
 - [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
 - [ ] Audio driver (now a silent sink that keeps playback timing), USB, user timer, debug screens
 - [x] Rounded display corners measured (2026-12-14): radius ~60-64 px, no column offset

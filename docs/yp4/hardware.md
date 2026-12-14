@@ -535,6 +535,21 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
 - MEASURED: after a replug the controller is off (its registers and
   0x400800a0 read 0): any window read or command stalls the bus. `arb yp4
   run` therefore always sends the ROM's `init` before launching.
+- **MEASURED 2026-12-14: native boot works.** The unmodified stock
+  bootloader starts Rockbox from the FIRM slot (`arb yp4 install`, and
+  every `arb yp4 run` of a main build): header at flash 0x10000 (load
+  0x810000, entry, length), the SRAM part at 0x10430, code at 0x20000+.
+  It boots on USB power, keeps running when USB is unplugged, and a
+  battery-only cold boot (reset pin, no keys) stays up: no power latch is
+  needed (PMU 0x21 bit 0, which FIRM sets first, is not required).
+- MEASURED: after the stock bootloader the CPU runs at 192 MHz (SysTick
+  against the 1 MHz counter) and PLL1 at 384 MHz (0x40080000); download
+  mode: 64 / 192 MHz. The bootloader gates all peripheral clocks off and
+  clock 8 (0x40080030 bits 4-6) too; Rockbox turns on download mode's set
+  (system-sl6806.c) and derives the flash divider from PLL1.
+- MEASURED: reboot through the bootloader into Rockbox: boot reason 0
+  (PMU 0x13 bits 1:0 and 0x14 bit 0 clear), then PMU 0x20 |= 0x80.
+  Power-off is not known yet.
 - Gate 0x22 and 0x40000024 bit 1 (written by FIRM before its first high
   fetch) changed the wrong values read at 0xc20000 but did not fix them.
 - MEASURED: our own set-up from ROM USB state (divider 16, 0x30000204 bit 8,

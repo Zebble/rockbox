@@ -3,9 +3,9 @@
  * first fetch from flash (crt0). Runs from SRAM and calls nothing outside
  * it. Facts and measurements: docs/yp4/hardware.md, Flash window.
  *
- * Starting state: the boot ROM's USB `init` (single-line 0x03 reads,
- * window on, 24 MHz crystal / 2), PLL1 at 192 MHz. A boot through the
- * stock bootloader leaves other clocks: not handled yet (TODO.md). */
+ * Starting state: single-line 0x03 reads on the 24 MHz crystal with the
+ * window on, as the boot ROM's USB `init` (divider 2) or the stock
+ * bootloader (divider 4) leaves it. PLL1 runs at 192 or 384 MHz. */
 #include <stdbool.h>
 #include <stdint.h>
 #include "config.h"
@@ -94,11 +94,20 @@ void sl6806_flash_fast(void)
         REG(SL6806_SFC_WINDOW) |= SL6806_SFC_WINDOW_ON;     /* stay single-line */
         return;
     }
+    /* divider for SL6806_SFC_HZ from PLL1's rate: 192 MHz in ROM USB, 384
+     * after the stock bootloader */
+    uint32_t pll = REG(SL6806_PLL1), n = pll & 0xf, m = (pll >> 8) & 0xff;
+    uint32_t div = n ? (48u * m / n + SL6806_SFC_HZ / 1000000 - 1) /
+                       (SL6806_SFC_HZ / 1000000) : 0;
+    if (div < 2 || div > 16) {
+        REG(SL6806_SFC_WINDOW) |= SL6806_SFC_WINDOW_ON;     /* stay single-line */
+        return;
+    }
     /* divider first on the crystal, then the source with the clock left on */
     uint32_t clk = REG(SL6806_CLK_SFC) & ~(SL6806_CLK_SFC_SRC | SL6806_CLK_SFC_DIV |
                                            SL6806_CLK_SFC_ON);
     REG(SL6806_CLK_SFC) &= ~SL6806_CLK_SFC_ON;
-    REG(SL6806_CLK_SFC) = clk | ((SL6806_SFC_PLL_DIV - 1) << 8);
+    REG(SL6806_CLK_SFC) = clk | ((div - 1) << 8);
     REG(SL6806_CLK_SFC) |= SL6806_CLK_SFC_ON;
     REG(SL6806_CLK_SFC) = (REG(SL6806_CLK_SFC) & ~SL6806_CLK_SFC_SRC) |
                           SL6806_CLK_SFC_SRC_PLL1;

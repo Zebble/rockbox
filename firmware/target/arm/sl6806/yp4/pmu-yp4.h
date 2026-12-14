@@ -15,6 +15,10 @@
 bool yp4_pmu_try_lock(void);
 void yp4_pmu_unlock(void);
 
+/* Reboot through the stock bootloader into the FIRM slot (power-yp4.c);
+ * any context, interrupts off */
+void yp4_reboot(void) __attribute__((noreturn));
+
 /* Thread context, the lock held */
 bool yp4_pmu_read(uint8_t index, uint8_t *value);
 bool yp4_pmu_write(uint8_t index, uint8_t value);

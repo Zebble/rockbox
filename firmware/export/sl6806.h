@@ -53,12 +53,18 @@
 #define SL6806_CLK_SFC     0x400800a0   /* bit 0 on, [5:4] source, [11:8] divider - 1 */
 #define SL6806_CLK_SFC_ON  (1u << 0)
 #define SL6806_CLK_SFC_SRC (3u << 4)
-#define SL6806_CLK_SFC_SRC_PLL1 (3u << 4) /* PLL1: 192 MHz in ROM USB */
+#define SL6806_CLK_SFC_SRC_PLL1 (3u << 4) /* PLL1: 192 MHz in ROM USB, 384
+                                           after the stock bootloader */
 #define SL6806_CLK_SFC_DIV (0xfu << 8)
-#define SL6806_SFC_PLL_DIV 4            /* 48 MHz; 64 MHz misreads (measured) */
+#define SL6806_SFC_HZ      48000000     /* 64 MHz misreads (measured) */
 #define SL6806_SFC_ROM_DIV 2            /* the ROM init's: crystal / 2 = 12 MHz */
 
 /* Clock control */
+#define SL6806_PLL1        0x40080000   /* f = 48 MHz * M / N: [15:8] M, [3:0] N */
+#define SL6806_CLK_PLL_DIV 0x40080030   /* [4:6] clock enables, bit 5 = clock 8
+                                           (the LCDC's source); 0x70 in ROM USB */
+#define SL6806_CLK_ENA_70  0x40080070   /* clock gate pairs: 0x70/0x74/0x78 set */
+#define SL6806_CLK_ENA_60  0x40080060   /* first, then 0x60/0x64/0x68 */
 #define SL6806_CLK_LCD_A   0x40080064   /* bit 15: LCDC (GUESS: gate) */
 #define SL6806_CLK_LCD_B   0x40080074   /* bit 15: LCDC (GUESS: reset) */
 #define SL6806_CLK_LCD_BIT (1u << 15)

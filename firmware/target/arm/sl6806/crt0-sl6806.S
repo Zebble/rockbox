@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* SL6806 startup for an image run from SRAM. The host loads every section
- * with data in it and starts reset_handler in thread mode on the MSP,
- * interrupts masked (PRIMASK), with the ROM's interrupt lines disabled
- * (arb yp4 load). Here: point VTOR at our table, zero .bss, fill the
+/* SL6806 startup. Two ways in, both in thread mode on the MSP with
+ * interrupts masked (PRIMASK): the host loads every section with data in it
+ * through the ROM's USB download (arb yp4 run), or the stock bootloader
+ * copies the SRAM part from the FIRM slot (arb yp4 install). Here: point VTOR at our table, zero .bss, fill the
  * stacks, MSP for handlers and PSP for threads, then main. */
 #include "config.h"
 #include "cpu.h"
@@ -15,6 +15,10 @@
     .type reset_handler, function
 reset_handler:
     cpsid   i
+    /* own stack first: the stock bootloader jumps here on its own stack,
+     * which lies inside our .bss (xip-facts Q4) */
+    ldr     r0, =irqstackend
+    msr     msp, r0
 #ifndef BOOTLOADER
     /* The main build's code is in flash: open the whole window and switch
      * it to quad reads before the first fetch from it. Both this code and

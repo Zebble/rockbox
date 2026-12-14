@@ -28,6 +28,8 @@
 #include <stdbool.h>
 /* The log, the run config and the return time; first thing after kernel_init */
 void yp4_dev_init(void);
+/* The host started this run (a run config was there at boot) */
+bool yp4_dev_from_host(void);
 /* The run's return time has come (or dev_return() asked): from a thread */
 bool yp4_dev_return_due(void);
 /* Log the return line and go back to ROM USB */

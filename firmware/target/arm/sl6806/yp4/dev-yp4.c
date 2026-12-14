@@ -8,6 +8,7 @@
 #include "panic.h"
 #include "devlog.h"
 #include "dev-yp4.h"
+#include "pmu-yp4.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -55,8 +56,9 @@ void yp4_dev_init(void)
     h->boots++;
     devlog_init(&h->head, LOG_RING, YP4_DEV_RING_BYTES);
 
+    /* Started by the stock bootloader (no host): never return to ROM USB */
     char v[12];
-    unsigned seconds = YP4_DEV_DEFAULT_RETURN_S;
+    unsigned seconds = have_config ? YP4_DEV_DEFAULT_RETURN_S : 0;
     if (dev_config("return", v, sizeof v))
         seconds = atoi(v);
     return_tick = seconds ? current_tick + (long)seconds * HZ : 0;
@@ -64,6 +66,11 @@ void yp4_dev_init(void)
             (unsigned long)h->boots, MODEL_NAME,
             have_config ? "from the host" : "none",
             seconds ? "after " : "never (0) ", seconds);
+}
+
+bool yp4_dev_from_host(void)
+{
+    return have_config;
 }
 
 bool yp4_dev_return_due(void)
@@ -112,6 +119,14 @@ static void watch_thread(void)
     if (dev_config("crash", v, sizeof v) && !strcmp(v, "panic")) {
         sleep(2 * HZ);
         panicf("crash=panic test");
+    }
+    /* crash=reboot: the reboot a run without the host takes (through the
+     * stock bootloader into the FIRM slot) */
+    if (dev_config("crash", v, sizeof v) && !strcmp(v, "reboot")) {
+        sleep(2 * HZ);
+        dev_log("crash=reboot: rebooting through the bootloader");
+        disable_irq();
+        yp4_reboot();
     }
     while (!yp4_dev_return_due())
         sleep(HZ / 5);

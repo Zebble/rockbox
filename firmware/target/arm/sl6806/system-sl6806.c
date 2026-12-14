@@ -9,6 +9,7 @@
 #ifndef BOOTLOADER
 #include "flash-sl6806.h"
 #endif
+#include "pmu-yp4.h"
 #ifdef YP4_DEV
 #include "dev-yp4.h"
 #include "devlog.h"
@@ -19,17 +20,56 @@
 #define SYST_TICKINT   (1u << 1)
 #define SYST_CPU_CLOCK (1u << 2)    /* SysTick on the processor clock */
 
+/* The CPU clock, measured: 64 MHz in ROM USB, 192 MHz after the stock
+ * bootloader (xip-facts Q11) */
+static uint32_t cpu_hz = CPU_FREQ;
+
+static uint32_t measure_cpu_hz(void)
+{
+    REG(SL6806_SYST_CSR) = 0;
+    REG(SL6806_SYST_RVR) = 0x00ffffff;
+    REG(SL6806_SYST_CVR) = 0;
+    REG(SL6806_SYST_CSR) = SYST_ENABLE | SYST_CPU_CLOCK;
+    uint32_t t0 = sl6806_usec();
+    while (sl6806_usec() == t0)
+        ;
+    uint32_t c0 = REG(SL6806_SYST_CVR);
+    t0 = sl6806_usec();
+    while (sl6806_usec() - t0 < 10000)
+        ;
+    uint32_t c1 = REG(SL6806_SYST_CVR);
+    REG(SL6806_SYST_CSR) = 0;
+    /* 10 ms: 1.92 M counts at 192 MHz, within 24 bits */
+    return ((c0 - c1) & 0x00ffffff) * 100u;
+}
+
+/* Clocks the drivers expect on, as the boot ROM's USB mode leaves them;
+ * the stock bootloader gates all of them off first (xip-facts Q11) */
+static void clocks_init(void)
+{
+    static const uint32_t gates[3] = { 0x00000002, 0x0000880a, 0x01100160 };
+    REG(SL6806_CLK_PLL_DIV) |= 0x70;
+    for (unsigned i = 0; i < 3; i++)
+        REG(SL6806_CLK_ENA_70 + 4 * i) |= gates[i];
+    for (unsigned i = 0; i < 3; i++)
+        REG(SL6806_CLK_ENA_60 + 4 * i) |= gates[i];
+}
+
 void system_init(void)
 {
+    clocks_init();
+    cpu_hz = measure_cpu_hz();
 #ifdef YP4_DEV
     yp4_dev_init();     /* the run config and the log ring (dev-yp4.c) */
+    dev_log("cpu %lu kHz, pll1 %08lx, sfc clock %08lx", (unsigned long)(cpu_hz / 1000),
+            (unsigned long)REG(SL6806_PLL1), (unsigned long)REG(SL6806_CLK_SFC));
 #endif
 }
 
 void tick_start(unsigned int interval_in_ms)
 {
     REG(SL6806_SYST_CSR) = 0;
-    REG(SL6806_SYST_RVR) = CPU_FREQ / 1000 * interval_in_ms - 1;
+    REG(SL6806_SYST_RVR) = cpu_hz / 1000 * interval_in_ms - 1;
     REG(SL6806_SYST_CVR) = 0;
     REG(SL6806_SYST_CSR) = SYST_ENABLE | SYST_TICKINT | SYST_CPU_CLOCK;
 }
@@ -170,17 +210,25 @@ void __attribute__((noreturn, used)) sl6806_fault(const uint32_t *frame,
 }
 #endif
 
+/* A run the host started goes back to it (ROM USB); otherwise reboot
+ * through the stock bootloader (power-yp4.c) */
 void system_reboot(void)
 {
-    sl6806_return_to_rom();
+#ifdef YP4_DEV
+    if (yp4_dev_from_host())
+        sl6806_return_to_rom();
+#endif
+    disable_irq();
+    yp4_reboot();
 }
 
 void system_exception_wait(void)
 {
 #ifdef YP4_DEV
     /* The panic stays on screen 10 s, then panicf() calls system_reboot():
-     * back to the host. (From an interrupt handler the boot ROM's USB IRQ
-     * may not get in: then the player needs M + plug-in.) */
+     * back to the host, or a reboot when no host started us. (From an
+     * interrupt handler the boot ROM's USB IRQ may not get in: then the
+     * player needs M + plug-in.) */
     uint32_t t0 = sl6806_usec();
     while (sl6806_usec() - t0 < 10000000u)
         ;

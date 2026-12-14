@@ -5,6 +5,8 @@
 #include "cpucache-arm.h"
 #include <stdint.h>
 
+#define REG(a) (*(volatile uint32_t *)(a))
+
 /* Restart the boot ROM into USB download mode (strap pad held low). */
 void sl6806_return_to_rom(void) __attribute__((noreturn));
 

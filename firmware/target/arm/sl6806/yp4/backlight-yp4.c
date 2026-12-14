@@ -3,10 +3,9 @@
  * PWM channel the pad can also carry comes later. */
 #include "config.h"
 #include "backlight-target.h"
-#include "cpu.h"
+#include "system.h"
 #include <stdint.h>
 
-#define REG(a) (*(volatile uint32_t *)(a))
 #define BL_BANK SL6806_GPIO_BANK1
 #define BL_PIN  3u
 

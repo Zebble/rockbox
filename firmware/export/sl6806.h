@@ -43,6 +43,35 @@
 #define SL6806_CLK_SEL_3F  0x4008010c   /* LCDC clock: bit 0 on, bit 4 source 8,
                                            [11:8] divider - 1 */
 
+#define SL6806_CLK_ADC_A   0x40080078   /* bit 20: ADC, set first */
+#define SL6806_CLK_ADC_B   0x40080068   /* bit 20: ADC, set second, reads 1 when on */
+#define SL6806_CLK_ADC_BIT (1u << 20)
+
+/* ADC (hardware.md, Keys): 12-bit samples, converting continuously */
+#define SL6806_ADC         0x40096000
+#define SL6806_ADC_CTRL    (SL6806_ADC + 0x00)  /* bit 31 on, bit n channel n */
+#define SL6806_ADC_CTRL_ON 0x80180000u
+#define SL6806_ADC_RUN     (SL6806_ADC + 0x04)
+#define SL6806_ADC_RUN_ON  0x0002a800u
+#define SL6806_ADC_0C      (SL6806_ADC + 0x0c)  /* bit n per channel (meaning unknown) */
+#define SL6806_ADC_MODE(ch) (SL6806_ADC + ((ch) < 8 ? 0x10 : 0x18))  /* 4 bits a channel */
+#define SL6806_ADC_MODE_SHIFT(ch) (((ch) & 7) * 4)
+#define SL6806_ADC_MODE_KEYS 0xeu
+#define SL6806_ADC_CFG(ch)  (SL6806_ADC + 0x20 + (ch) * 0x10)
+#define SL6806_ADC_CFG_KEYS 0x0fff33a0u
+#define SL6806_ADC_DATA(ch) (SL6806_ADC + 0x24 + (ch) * 0x10)
+
+/* PMU bridge (the SL6801's command protocol): write CMD (READ/WRITE | index
+ * << 8), read it back, OR in START; START reads set while busy */
+#define SL6806_PMU_CMD     0x400f7104
+#define SL6806_PMU_WDATA   0x400f7108
+#define SL6806_PMU_RDATA   0x400f710c
+#define SL6806_PMU_STATUS  0x400f7110
+#define SL6806_PMU_CMD_WRITE 0x40000060u
+#define SL6806_PMU_CMD_READ  0x40000061u
+#define SL6806_PMU_START   0x80000000u
+#define SL6806_PMU_STATUS_ERROR 0xf000u
+
 /* LCD controller (the SL6801's register layout) */
 #define SL6806_LCDC        0x400d9000
 

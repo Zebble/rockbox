@@ -47,8 +47,8 @@ int dev_files_open(bool log);
 
 /* Key script (shell `keys`, run config keys=), in the calling thread.
  * Tokens split by spaces or commas. Letters press buttons together:
- * U D L R S (ring or pad, centre), V v (volume up, down) and P (power)
- * where the player has them. A press lasts 150 ms; X+ holds 1 s, X++ 2 s
+ * U D L R S (ring or pad, centre), V v (volume up, down), P (power) and
+ * M B (menu, back; DEV_KEYS_MENU_BACK) where the player has them. A press lasts 150 ms; X+ holds 1 s, X++ 2 s
  * and so on, X* 1.2 s, X~ 1/8 s; 200 ms released follow it. A number
  * waits that many ms. */
 void dev_keys(const char *script);

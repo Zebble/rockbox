@@ -6,7 +6,6 @@
 #include "tick.h"
 #include "cpu.h"
 
-#define REG(a) (*(volatile uint32_t *)(a))
 
 #define SYST_ENABLE    (1u << 0)
 #define SYST_TICKINT   (1u << 1)

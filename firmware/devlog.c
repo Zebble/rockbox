@@ -324,6 +324,9 @@ static const struct { char letter; int button; } key_letters[] = {
 #ifdef BUTTON_POWER
     { 'P', BUTTON_POWER },
 #endif
+#ifdef DEV_KEYS_MENU_BACK
+    { 'M', BUTTON_MENU }, { 'B', BUTTON_BACK },
+#endif
 };
 
 static int key_button(char c)

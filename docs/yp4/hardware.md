@@ -112,6 +112,7 @@ flash 0x60). CONFIRMED = the analyst saw the read/compare; LIKELY = inferred.
   direction left it at 1. Pad 5.5 (mux 0, pull code 8) stayed 1 for every
   key: no key on 5.5. (yp4-triage/padwatch.sh)
 - Pad 1.9 is the key ladder's ADC input (FIRM: ADC channel 0 = pad 1.9).
+  (Superseded by "Keys and the key ADC" below: bands are strict <.)
   Channel 0 ladder: code 0x4D at ADC <= 0x3E8 (lowest voltage, reads as
   logic low), 0x49 <= 0xAF0, 0x40 (Vol+ in stock's table) <= 0xF3C. M reads
   logic low on 1.9 (measured), so M is LIKELY code 0x4D; Back and the d-pad
@@ -217,9 +218,35 @@ Ways back, in order of robustness:
 4. Stock bootloader SD restore (pad 1.7 held ~2 s, `restore.up`).
 
 ### Open questions (flash / boot chain)
-- Which button is pad 1.7 (bootloader SD restore); which keys sit on which
-  ladder step. Unknown: 0x400F0060 and 0x4000000C after a PMU/watchdog reset, pull
+- What drives pad 1.7 (bootloader SD restore; no key found on it). Unknown: 0x400F0060 and 0x4000000C after a PMU/watchdog reset, pull
   code 8, pad 2.5 and 5.5 on the board, USB status bits 16/17 at 0x40040300.
+## Keys and the key ADC (clean-room analyst + measured, 2026-12-15)
+Analyst fact sheet re-yp4/out/keys-facts.md (FIRM addresses there).
+Measured with `arb yp4 adc` (ROM USB) and the bring-up image (button-yp4.c).
+- ADC at 0x40096000 (as the SL6801). Clock: set 0x40080078 bit 20, then
+  0x40080068 bit 20, wait for 0x40080068 bit 20 to read 1. Bring-up:
+  +0x10 = 0, +0x18 = 0, +0x0C = 0, +0x04 = 0x2A800, +0x00 = 0x80180000,
+  wait; per key channel: config +0x20+ch*0x10 = 0x0FFF33A0, 4-bit mode
+  field (+0x10 ch0-7, +0x18 ch8-11) = 0xE, set +0x0C bit ch and +0x00 bit
+  ch; pads to mux 0xF, drive 0, pulls 0. Sample: +0x24+ch*0x10, 12 bits,
+  converts continuously (no trigger). IRQ 20 (status +0x14/+0x1C, write
+  back to clear) not needed: keys are polled. MEASURED working.
+- Ladders, key = the first band the sample is BELOW (strict <; the earlier
+  "<=" was wrong): ch0 (pad 1.9): < 0x3E8 M, < 0xAF0 Back, < 0xF3C Up.
+  ch9 (pad 1.0): < 0x320 Down, < 0xAF0 Left, < 0xF3C Right. Idle 0xFFF in
+  Rockbox (0xFDA/0xFFF in ROM USB). MEASURED: M 0x023-0x046, Back
+  0x801-0x824, Up 0xD60-0xD7F, Down 0x021-0x045, Left 0x800-0x828, Right
+  0xD62-0xD9F. Channels 2 and 3 (pads 1.2, 1.1) unused (float ~0x550).
+- Centre of the d-pad = the PMU power key, not on the ADC. PMU 0x31 bit 6
+  (0x40) = pressed, bit 4 (0x10) = released, write the bits back to clear.
+  MEASURED. A longer press in ROM USB reset or switched the player off
+  (LIKELY the PMU's own long-press power-off; the player then needed M +
+  plug in). Stock: long press 740 ms, repeat from 1000 ms every 260 ms.
+- GPIO detects, mux 0 with pull A=2 B=2 (pull-up), active low: pad 1.6 SD
+  card in (MEASURED low with a card in), pad 1.5 headphones in. Pad 1.7 is
+  read only by the stock bootloader (SD restore when held ~2 s); no key
+  seen on it (all seven keys accounted for).
+
 ## Power: charger, battery, VBUS (clean-room analyst + measured, 2026-12-14)
 PMU indices go through the bridge at 0x400F7104 (above). Evidence = FIRM CPU
 addresses (0xc0xxxx) unless noted. Measured with yp4-triage/pmu.py (a

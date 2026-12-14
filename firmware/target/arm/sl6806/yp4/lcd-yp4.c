@@ -7,7 +7,6 @@
 #include "lcd.h"
 #include "cpu.h"
 
-#define REG(a) (*(volatile uint32_t *)(a))
 
 static void rmw(uint32_t a, uint32_t clear, uint32_t set)
 {

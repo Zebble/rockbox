@@ -27,7 +27,10 @@
 - [x] dev build (YP4_DEV, 2026-12-15): dev block = top 64 KiB of SRAM (0x8F0000; dev-yp4.h,
       host devblock.py): run config (return=), log ring, timed return to ROM USB.
       `arb yp4 run IMAGE SECONDS` and `arb yp4 log` work: 8 s run back in 8.0 s, 10.8 s round trip
-- [ ] dev build: key script (needs the key driver), webcam frames (--shots), framebuffer read
+- [x] keys (2026-12-15): adc-yp4.c, pmu-yp4.c, button-yp4.c; all 7 keys measured and read by Rockbox.
+      Key scripts work (`--keys "U D L R M B S"`, M and B are new letters)
+- [ ] dev build: webcam frames (--shots), framebuffer read
+- [ ] SD and headphone detect (pads 1.6, 1.5)
 - [ ] the dev shell on USB serial (needs a USB device driver)
 ## Phase 3: first driver
 - [x] Panel bring-up from ROM USB (arb yp4 lcd, 2026-12-14): GC9307 240x296 lit, bars upright, colours and

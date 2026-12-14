@@ -13,6 +13,7 @@
 #define YP4_DEV
 #ifdef YP4_DEV
 #define HAVE_DEVLOG
+#define DEV_KEYS_MENU_BACK      /* key scripts: M and B */
 #endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
 #define CPU_FREQ 64000000

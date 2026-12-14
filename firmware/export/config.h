@@ -83,6 +83,7 @@
 #define X1000        1000
 #define STM32H743   32743
 #define SL6801       6801
+#define SL6806       6806
 #define N10480H     10480
 
 /* platforms
@@ -160,6 +161,7 @@
 #define HIBY_R3PROII_PAD   79
 #define HIDIZS_AP80MAX_PAD 80
 #define YP3_PAD           81
+#define YP4_PAD           82
 
 /* CONFIG_REMOTE_KEYPAD */
 #define H100_REMOTE   1
@@ -277,6 +279,7 @@
 #define LCD_EROSQ         71 /* as used by the ErosQ (native) */
 #define LCD_ECHO_R1       72 /* ILI9342, as used by the Echo R1 */
 #define LCD_YP3           73 /* Experimental low-memory logical display */
+#define LCD_YP4           74 /* GC9307 240x296, as used by the YP4 */
 
 /* LCD_PIXELFORMAT */
 #define HORIZONTAL_PACKING 1
@@ -585,6 +588,8 @@ Lyre prototype 1 */
 #include "config/echor1.h"
 #elif defined(YP3_SL6801)
 #include "config/yp3.h"
+#elif defined(YP4_SL6806)
+#include "config/yp4.h"
 #elif defined(SURFANS_F28)
 #include "config/surfansf28.h"
 #elif defined(RG_NANO)

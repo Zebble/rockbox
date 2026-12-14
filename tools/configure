@@ -4157,6 +4157,30 @@ fi
     USE_ELF="yes"
     ;;
 
+    6806|yp4)
+    target_id=254 # local experimental ID; not an upstream allocation
+    modelname="yp4"
+    target="YP4_SL6806"
+    memory=1 # low-memory feature bucket; SRAM is 1 MiB
+    armcortexm4cc
+    appextra=""
+    plugins="no"
+    tool="cp "
+    boottool="cp "
+    output="rockbox.yp4"
+    bootoutput="bootloader.yp4"
+    sysfont="08-Rockfont"
+    sysfontbl="08-Rockfont"
+    toolset="$genericbitmaptools reggen"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    t_cpu="arm"
+    t_manufacturer="sl6806"
+    t_model="yp4"
+    GCCOPTS="-g $GCCOPTS"
+    USE_ELF="yes"
+    ;;
+
     270|echor1)
     target_id=119
     modelname="echor1"

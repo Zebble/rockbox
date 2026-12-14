@@ -709,7 +709,8 @@ target/arm/mmu-arm.S
 # elif ARM_ARCH == 6
 target/arm/bits-armv6.S
 target/arm/mmu-armv6.S
-# elif ARM_ARCH == 7 && ARM_PROFILE == ARM_PROFILE_MICRO && CONFIG_CPU != SL6801
+# elif ARM_ARCH == 7 && ARM_PROFILE == ARM_PROFILE_MICRO && CONFIG_CPU != SL6801 \
+      && CONFIG_CPU != SL6806
 target/arm/cpucache-armv7m.c
 # endif
 
@@ -2092,6 +2093,16 @@ target/arm/sl6801/yp3/bt-dev-yp3.c
 #endif
 #endif
 #endif /* SL6801 */
+
+#if CONFIG_CPU == SL6806
+target/arm/sl6806/crt0-sl6806.S
+target/arm/sl6806/vectors-sl6806.S
+target/arm/sl6806/system-sl6806.c
+target/arm/sl6806/yp4/lcd-yp4.c
+target/arm/sl6806/yp4/backlight-yp4.c
+target/arm/sl6806/yp4/button-yp4.c
+target/arm/sl6806/yp4/power-yp4.c
+#endif /* SL6806 */
 
 #if defined(ECHO_R1)
 target/arm/stm32/echoplayer/adc-echoplayer.c

@@ -62,6 +62,8 @@
 #include "stm32h743.h"
 #elif CONFIG_CPU == SL6801
 #include "sl6801.h"
+#elif CONFIG_CPU == SL6806
+#include "sl6806.h"
 #endif
 
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE) && (defined(CPU_ARM) || defined(CPU_MIPS))

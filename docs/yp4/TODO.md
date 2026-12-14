@@ -28,5 +28,12 @@
 ## Phase 3: first driver
 - [x] Panel bring-up from ROM USB (arb yp4 lcd, 2026-12-14): GC9307 240x296 lit, bars upright, colours and
       byte order right; backlight = pad 1.3 high. PIO only
-- [ ] LCD driver in the dev build (clean, from hardware.md "Panel"), DMA push, backlight PWM
+- [x] FIRST MILESTONE 2026-12-14: Rockbox bring-up image (bootloader-type build, build/yp4-boot,
+      bootloader/yp4.c) loaded into SRAM by `arb yp4 load`, runs from 0x810000: version text on the
+      GC9307 and the tick counting (user saw it). Clean lcd-yp4.c (PIO), SysTick tick, udelay on the
+      1 MHz counter, backlight pad 1.3. Stand-ins: RAM disk, no keys, no battery reading
+- [ ] LCD: DMA push, backlight PWM
+- [ ] Software return to ROM USB (else every run ends with M + replug)
+- [ ] Main (apps) build from SRAM: fits? (1 MiB SRAM, no XIP setup yet)
+- [ ] Keys: ladder ADC (channels 0, 2, 3, 9) and M on pad 1.9
 - [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback

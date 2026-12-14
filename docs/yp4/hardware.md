@@ -310,6 +310,17 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
 - Sleep: 28, 10 ms, 10, 120 ms. Wake: 11, 120 ms, 29, 10 ms.
 
 ## CPU and memory (Phase 0 triage, 2026-12-14, via ROM read_mem/write_mem)
+- MEASURED 2026-12-14 in ROM USB: CPU clock 64.0 MHz (SysTick on the
+  processor clock against the 1 MHz counter, twice). No DWT cycle counter
+  (DWT_CTRL 0x4f000001: NOCYCCNT). VTOR = 0x800000 (the ROM's table), MSP
+  ~0x805f40, the payload runs in IRQ 41 (IPSR 0x39).
+- MEASURED: write_mem to SRAM 0x810000: 256 KiB in 0.8 s, read back equal.
+- MEASURED: running an image from SRAM works (arb yp4 load, payload
+  OP_LAUNCH): IRQs off, NVIC lines off, exception return to thread mode on
+  the MSP at the image's entry. The image set VTOR to its own table at
+  0x810000, ran SysTick at 1 kHz with interrupts on and redrew the panel
+  every second (user saw the colours cycle). ROM USB is gone after that
+  until M + plug-in.
 - Core: CPUID 0x410FC241 = Cortex-M4 r0p1. (measured, SCB 0xE000ED00)
 - FPU: MVFR0 0x10110021 = single-precision FPv4-SP present -> M4F. (measured)
 - In ROM mode: VTOR 0x800000; ICSR VECTACTIVE 0x39 (payloads run inside the

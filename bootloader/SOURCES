@@ -78,4 +78,7 @@ x1000/recovery.c
 x1000/utils.c
 #elif defined(ECHO_R1)
 echoplayer.c
+#elif defined(YP4_SL6806)
+yp4.c
+show_logo.c
 #endif

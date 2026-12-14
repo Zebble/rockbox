@@ -39,3 +39,25 @@
 - [ ] Main (apps) build from SRAM: fits? (1 MiB SRAM, no XIP setup yet)
 - [ ] Keys: ladder ADC (channels 0, 2, 3, 9) and M on pad 1.9
 - [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback
+
+## Later: Bluetooth audio (last driver, the largest)
+- [ ] Bluetooth A2DP with SBC first. The YP3 (SL6801) port streams A2DP/SBC from Rockbox (bt-*-yp3.c);
+      SBC encoder and A2DP/AVDTP carry over. The SL6806 radio (init, calibration, HCI transport)
+      needs its own clean-room facts.
+- [ ] Facts that set the codec ceiling (analyst): SL6806 maximum CPU clock; the controller's BT
+      version, EDR rates and whether it has LE Audio (ISO channels).
+- Codec options beyond SBC, best first (the M4 encodes; the headset must support the codec):
+  - [ ] SBC at its highest settings ("SBC XQ": dual channel, bitpool ~76, ~450-550 kbps). Close to
+        aptX, ~no extra CPU, works with every headset. First step after basic SBC.
+  - [ ] aptX (classic): cheap ADPCM-style encoder; open encoder exists (libopenaptx). Original
+        patents expired, but shipping it is a less clear licence question than SBC. Fewer headsets.
+  - [ ] LDAC: Sony's encoder is open (Apache 2.0, AOSP). Heavier to encode; the 990 kbps mode
+        needs a strong link and EDR 3 Mbps. A stretch at this clock; measure first.
+  - AAC: real-time encoding too heavy here. Passthrough of AAC files would skip Rockbox's
+    volume/EQ (DSP). Not planned.
+  - LC3 / LE Audio: only if the controller supports LE Audio; LC3 itself is cheap to encode.
+
+## Later: speaker
+- [ ] The board has unpopulated speaker pads. Check for a fitted vs empty amplifier footprint
+      (photo of the board near the pads); analyst: stock's speaker/amp-enable pad and settings.
+      Never connect a speaker straight to the headphone output.

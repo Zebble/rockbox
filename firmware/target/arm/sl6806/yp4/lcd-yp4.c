@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* YP4 display: GC9307, 240 x 296, on the SL6806 LCD controller, written
- * from docs/yp4/hardware.md ("Panel"). Programmed I/O for now: two pixels
- * per controller data transfer. */
+ * from docs/yp4/hardware.md ("Panel", "LCD DMA"). Commands go by programmed
+ * I/O; pixels by DMA from the framebuffer in whole rows, with the
+ * controller in 2-byte pixel mode (it then sends a pixel's high byte first,
+ * as the panel wants; PIO sends a word's low byte first). */
 #include "config.h"
 #include "system.h"
 #include "lcd.h"
@@ -17,6 +19,9 @@ static void rmw(uint32_t a, uint32_t clear, uint32_t set)
 #define LCD_CFG0    (SL6806_LCDC + 0x00)
 #define LCD_CFG1    (SL6806_LCDC + 0x04)
 #define LCD_IF      (SL6806_LCDC + 0x08)
+#define LCD_IRQ_EN  (SL6806_LCDC + 0x10)    /* IRQ 74 enables; bit 19 = FIFO from DMA */
+#define LCD_IRQ_EN_FIELD   (0x1ffu << 8)
+#define LCD_IRQ_EN_DMA     ((1u << 31) | (1u << 19) | (1u << 8))
 #define LCD_STATUS  (SL6806_LCDC + 0x14)
 #define LCD_CTRL    (SL6806_LCDC + 0x20)
 #define LCD_CMD     (SL6806_LCDC + 0x24)
@@ -33,6 +38,9 @@ static void rmw(uint32_t a, uint32_t clear, uint32_t set)
 #define CTRL_NO_CMD   (1u << 3)
 #define CTRL_KIND     (7u << 1)
 #define CTRL_CMDBYTES (3u << 8)
+#define CTRL_CHAIN    (1u << 18)    /* set for each DMA chunk (GUESS: CS held) */
+#define CTRL_PIXEL    (3u << 20)    /* pixel size: 1 = 2 bytes (DMA), 0 = PIO */
+#define CTRL_PIXEL_16 (1u << 20)
 
 /* Pads: bank 4 pins 0, 8, 10, 11 = the bus (mux 7, drive 3); pin 15 =
  * panel reset, low active. */
@@ -50,8 +58,21 @@ static void rmw(uint32_t a, uint32_t clear, uint32_t set)
 #define DCS_MADCTL      0x36
 #define MADCTL_VALUE    0x48    /* upright, (0,0) top left (measured) */
 
+/* The pixel DMA channel (sl6806.h) */
+#define DMA_CH        SL6806_DMA_LCD_CHANNEL
+#define DMA_CONTROL   SL6806_DMA_CONTROL(DMA_CH)
+#define DMA_SOURCE    SL6806_DMA_SOURCE(DMA_CH)
+#define DMA_DEST      SL6806_DMA_DEST(DMA_CH)
+#define DMA_COUNT     SL6806_DMA_COUNT(DMA_CH)
+#define DMA_INTMASK   SL6806_DMA_INTMASK(DMA_CH)
+#define DMA_STATUS    SL6806_DMA_STATUS(DMA_CH)
+#define DMA_CHUNK     SL6806_DMA_LCD_CHUNK
+
 static bool lcd_on;
 static bool lcd_failed;
+static bool dma_ready;
+
+static void dma_init(void);
 
 static bool wait_status(uint32_t mask, uint32_t want)
 {
@@ -167,6 +188,7 @@ static void panel_reset_and_init(void)
 void lcd_init_device(void)
 {
     controller_init();
+    dma_init();
     panel_reset_and_init();
     lcd_on = true;
 }
@@ -207,33 +229,71 @@ static void set_window(int x, int y, int w, int h)
     lcd_cmd(DCS_RAMWR);
 }
 
-/* RGB565 goes out high byte first */
-static inline uint32_t wire(fb_data p)
+/* The DMA clock and the channel's fixed set-up: memory to the LCD
+ * FIFO's request; each push then sets the addresses and the length. */
+static void dma_init(void)
 {
-    return ((p >> 8) & 0xff) | ((p & 0xff) << 8);
+    REG(SL6806_CLK_DMA_A) |= SL6806_CLK_DMA_BIT;
+    REG(SL6806_CLK_DMA_B) |= SL6806_CLK_DMA_BIT;
+    for (unsigned i = 0; i < 100000; ++i)
+        if (REG(SL6806_CLK_DMA_B) & SL6806_CLK_DMA_BIT) {
+            REG(DMA_CONTROL) &= ~SL6806_DMA_CONTROL_ENABLE;
+            REG(DMA_STATUS) = REG(DMA_STATUS);
+            REG(DMA_CONTROL) = (REG(DMA_CONTROL) & ~SL6806_DMA_CONFIG_MASK) |
+                               SL6806_DMA_LCD_CONFIG;
+            REG(DMA_COUNT) = (REG(DMA_COUNT) & ~SL6806_DMA_COUNT_TOP_MASK) |
+                             SL6806_DMA_LCD_COUNT_TOP;
+            REG(DMA_INTMASK) = SL6806_DMA_LCD_INTMASK;
+            dma_ready = true;
+            return;
+        }
 }
 
+/* BYTES (a multiple of 8, at most DMA_CHUNK) from SRC as one data
+ * transfer; the controller is in 2-byte pixel mode */
+static void push_dma(const void *src, uint32_t bytes)
+{
+    REG(LCD_COUNT) = bytes / 2 - 1;                     /* pixels - 1 */
+    REG(LCD_CTRL) = (REG(LCD_CTRL) & ~(CTRL_KIND | CTRL_CMDBYTES))
+                    | CTRL_WRITE | CTRL_NO_CMD;
+    if (!wait_status(STATUS_BUSY, 0))
+        return;
+    REG(LCD_IRQ_EN) = (REG(LCD_IRQ_EN) & ~LCD_IRQ_EN_FIELD) | LCD_IRQ_EN_DMA;
+    REG(DMA_STATUS) = REG(DMA_STATUS);
+    REG(DMA_SOURCE) = (uint32_t)src;
+    REG(DMA_DEST) = LCD_FIFO;
+    REG(DMA_COUNT) = (REG(DMA_COUNT) & ~SL6806_DMA_COUNT_BYTES_MASK) | bytes;
+    REG(DMA_CONTROL) = (REG(DMA_CONTROL) & ~SL6806_DMA_CONTROL_HOLD) |
+                       SL6806_DMA_CONTROL_ENABLE;
+    REG(LCD_CTRL) |= CTRL_CHAIN;
+    REG(LCD_CTRL) |= CTRL_START;
+    if (wait_status(STATUS_DONE, STATUS_DONE))
+        REG(LCD_STATUS) = STATUS_DONE;
+    REG(DMA_STATUS) = REG(DMA_STATUS);
+}
+
+/* Whole rows: they lie one after another in the framebuffer */
 void lcd_update_rect(int x, int y, int w, int h)
 {
-    if (!lcd_on)
+    (void)x; (void)w;
+    if (!lcd_on || lcd_failed || !dma_ready)
         return;
-    if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
-    if (x + w > LCD_WIDTH) w = LCD_WIDTH - x;
     if (y + h > LCD_HEIGHT) h = LCD_HEIGHT - y;
-    if (w <= 0 || h <= 0)
+    if (h <= 0)
         return;
-    /* Whole pixel pairs: widen an odd rectangle by one column. */
-    if (w & 1) {
-        if (x + w < LCD_WIDTH) ++w;
-        else --x, ++w;
+    set_window(0, y, LCD_WIDTH, h);
+    REG(LCD_CTRL) = (REG(LCD_CTRL) & ~CTRL_PIXEL) | CTRL_PIXEL_16;
+    const uint8_t *p = (const uint8_t *)FBADDR(0, y);
+    uint32_t left = (uint32_t)h * LCD_WIDTH * sizeof(fb_data);
+    while (left && !lcd_failed) {
+        uint32_t n = MIN(left, DMA_CHUNK);
+        push_dma(p, n);
+        p += n;
+        left -= n;
     }
-    set_window(x, y, w, h);
-    for (int row = y; row < y + h; ++row) {
-        const fb_data *p = FBADDR(x, row);
-        for (int i = 0; i < w; i += 2)
-            lcd_data(wire(p[i]) | wire(p[i + 1]) << 16, 4);
-    }
+    /* Back to byte transfers for commands */
+    REG(LCD_CTRL) &= ~(CTRL_PIXEL | CTRL_CHAIN);
 }
 
 void lcd_update(void)

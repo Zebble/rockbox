@@ -72,6 +72,32 @@
 #define SL6806_PMU_START   0x80000000u
 #define SL6806_PMU_STATUS_ERROR 0xf000u
 
+/* General DMA (hardware.md, LCD DMA): 8 channels of 0x40 bytes, channel n
+ * raises IRQ 60 + n; clock gate id 0x21 */
+#define SL6806_CLK_DMA_A   0x40080074   /* bit 1: set first */
+#define SL6806_CLK_DMA_B   0x40080064   /* bit 1: set second, reads 1 when on */
+#define SL6806_CLK_DMA_BIT (1u << 1)
+#define SL6806_DMA(ch)          (0x40001000 + 0x40 * (ch))
+#define SL6806_DMA_CONTROL(ch)  (SL6806_DMA(ch) + 0x00)
+#define SL6806_DMA_SOURCE(ch)   (SL6806_DMA(ch) + 0x04)
+#define SL6806_DMA_DEST(ch)     (SL6806_DMA(ch) + 0x08)
+#define SL6806_DMA_COUNT(ch)    (SL6806_DMA(ch) + 0x0c)  /* [17:0] bytes, top byte bursts */
+#define SL6806_DMA_INTMASK(ch)  (SL6806_DMA(ch) + 0x20)
+#define SL6806_DMA_STATUS(ch)   (SL6806_DMA(ch) + 0x24)  /* write 1 to clear */
+#define SL6806_DMA_CONTROL_ENABLE (1u << 30)
+#define SL6806_DMA_CONTROL_HOLD   (1u << 29)              /* LIKELY pause */
+#define SL6806_DMA_CONFIG_MASK    0x633bf3bfu
+#define SL6806_DMA_COUNT_BYTES_MASK 0x3ffffu
+#define SL6806_DMA_COUNT_TOP_MASK 0xff000000u
+#define SL6806_DMA_STATUS_DONE    (1u << 1)
+/* The LCD's channel: memory (16-bit, incrementing) to request 9 (32-bit,
+ * fixed) */
+#define SL6806_DMA_LCD_CHANNEL  0
+#define SL6806_DMA_LCD_CONFIG   0x002091a0u
+#define SL6806_DMA_LCD_COUNT_TOP 0x73000000u
+#define SL6806_DMA_LCD_INTMASK  0x00080002u
+#define SL6806_DMA_LCD_CHUNK    0x10000u     /* bytes; a multiple of 8 */
+
 /* LCD controller (the SL6801's register layout) */
 #define SL6806_LCDC        0x400d9000
 

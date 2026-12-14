@@ -39,7 +39,8 @@
       bootloader/yp4.c) loaded into SRAM by `arb yp4 load`, runs from 0x810000: version text on the
       GC9307 and the tick counting (user saw it). Clean lcd-yp4.c (PIO), SysTick tick, udelay on the
       1 MHz counter, backlight pad 1.3. Stand-ins: RAM disk, no keys, no battery reading
-- [ ] LCD: DMA push, backlight PWM
+- [x] LCD DMA push (2026-12-15): full screen 17.8 ms (PIO 94.6 ms), plain RGB565 framebuffer
+- [ ] LCD: wait for the DMA on its IRQ (now polled), backlight PWM
 - [x] Software return to ROM USB (2026-12-14): drop SOFTCONN, ROM context, loop on the ROM probe 0x3cbec.
       3/3 returns, ~2 s. Strap-pad drive does NOT work (ROM re-muxes pad 1.9)
 - [ ] Return on a hang: a watchdog that resets into ... (a chip reset boots flash: needs a FIRM stub or PMU path)

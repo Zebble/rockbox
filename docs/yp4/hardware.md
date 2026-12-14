@@ -220,6 +220,34 @@ Ways back, in order of robustness:
 ### Open questions (flash / boot chain)
 - What drives pad 1.7 (bootloader SD restore; no key found on it). Unknown: 0x400F0060 and 0x4000000C after a PMU/watchdog reset, pull
   code 8, pad 2.5 and 5.5 on the board, USB status bits 16/17 at 0x40040300.
+## LCD DMA (clean-room analyst + measured, 2026-12-15)
+Analyst fact sheet re-yp4/out/dma-facts.md (FIRM addresses there).
+**MEASURED working 2026-12-15** (lcd-yp4.c): picture correct, a full-screen
+update 17.8 ms by DMA (94.6 ms by PIO), ~56 frames/s.
+- General DMA at 0x40001000, 8 channels of 0x40 bytes (the SL6801's
+  layout), channel n raises IRQ 60 + n, no global registers. Clock gate id
+  0x21: set 0x40080074 bit 1, then 0x40080064 bit 1, wait for 0x40080064
+  bit 1 to read 1 (MEASURED: without the second write it never does; in
+  ROM USB 0x74 bit 1 is already set, 0x64 bit 1 is not).
+- Channel words: +0x00 control (config bits in mask 0x633BF3BF, bit 30
+  enable, bit 29 LIKELY pause), +0x04 source, +0x08 destination, +0x0C
+  count ([17:0] bytes, top byte two burst-like fields), +0x20 interrupt
+  mask (bits 1:0 enable the two status interrupts), +0x24 status (write 1
+  to clear; bit 1 complete, bit 0 half). Width codes 0/1/2 = 8/16/32 bits;
+  bits 7 and 19 LIKELY address increment.
+- LCD channel (stock uses the first free, 0): config 0x002091A0 (memory,
+  16-bit, incrementing, to request 9, 32-bit, fixed), count top byte 0x73,
+  interrupt mask 0x00080002, destination the FIFO 0x400D9030.
+- LCDC for a DMA pixel transfer: +0x20 [21:20] = pixel size (1 = 2 bytes;
+  then the controller sends a pixel's high byte first: MEASURED, stock and
+  we stream plain little-endian RGB565), set for the frame and cleared
+  after; window and RAMWR by PIO first. Per chunk: +0x28 = pixels - 1;
+  +0x20 data-only write (bit 1, [3:2] = 2); wait +0x14 bits 30:29 clear;
+  +0x10 [16:8] = 1, bit 31, bit 19 (+0x10 = IRQ 74 enables, bit 19 FIFO
+  from DMA); start the channel; +0x20 bit 18, then bit 0. Done = +0x14 bit
+  31 (write 1 to clear). Chunks of up to 0x10000 bytes, each a multiple of
+  8 bytes (a 480-byte row always is).
+
 ## Keys and the key ADC (clean-room analyst + measured, 2026-12-15)
 Analyst fact sheet re-yp4/out/keys-facts.md (FIRM addresses there).
 Measured with `arb yp4 adc` (ROM USB) and the bring-up image (button-yp4.c).
@@ -300,7 +328,7 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   the 35,520 pixel transfers completed (PIO full screen ~0.7 s incl. USB);
   bars visible. From SRAM (Rockbox lcd-yp4.c, PIO, CPU 64 MHz, measured
   2026-12-15 in the dev log): lcd_init 261 ms (incl. the reset and init
-  delays), a full-screen lcd_update 94.6 ms (~10 frames/s): DMA is worth it.
+  delays), a full-screen lcd_update 94.6 ms by PIO; 17.8 ms by DMA (below).
   Backlight: pad 1.3 as GPIO output HIGH = on (dark before,
   bars visible after; seen by the user). +0x20 [21:20] = 0, pixels sent
   high byte first.
@@ -319,8 +347,8 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
   - +0x08 bit 0 = 1 (the YP3 uses 0; GUESS: serial interface mode).
   - +0x00 = 0. +0x04: bit 3 = 1; bits 1, 2, 5, 6 = 0.
   - +0x20: [11:10] = 3, [21:20] = 1 at init, bits 4, 16, 17 = 0, [15:12] = 0.
-    [21:20] is 1 for pixel DMA and 0 for command transfers. GUESS: 1 =
-    the controller swaps the bytes of 16-bit pixels.
+    [21:20] = pixel size, 1 = 2 bytes, for DMA pixels; 0 for commands (see
+    LCD DMA: then the controller sends a pixel's high byte first, MEASURED).
   - +0x20 bit 18: set while CS stays low across chunks of one transfer. GUESS.
   - Pin select: +0x40 = 0xbbbbbbbd, +0x44 = 0xbbbbc1b0.
   - +0x80/+0x84/+0x88: a descriptor engine (+0x88 = list, +0x84 bit 0 = go).

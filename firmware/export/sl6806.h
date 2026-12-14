@@ -104,7 +104,13 @@
 /* Cortex-M system registers */
 #define SL6806_NVIC_ICER0  0xe000e180
 #define SL6806_NVIC_ICPR0  0xe000e280
+#define SL6806_SCB_ICSR    0xe000ed04   /* bit 25 PENDSTCLR, bit 27 PENDSVCLR */
 #define SL6806_SCB_VTOR    0xe000ed08
+#define SL6806_SCB_CFSR    0xe000ed28   /* configurable fault status */
+#define SL6806_SCB_HFSR    0xe000ed2c   /* hard fault status */
+#define SL6806_SCB_MMFAR   0xe000ed34
+#define SL6806_SCB_BFAR    0xe000ed38
+#define SL6806_FPCCR       0xe000ef34   /* bit 0 LSPACT: lazy FP state pending */
 #define SL6806_SYST_CSR    0xe000e010
 #define SL6806_SYST_RVR    0xe000e014
 #define SL6806_SYST_CVR    0xe000e018

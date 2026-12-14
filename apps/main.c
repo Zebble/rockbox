@@ -253,7 +253,7 @@ int main(void)
     validate_start_directory_init();
     /* no calls INIT_ATTR functions after this point anymore!
      * see definition of INIT_ATTR in config.h */
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     dev_boot();
 #endif
 #ifdef HAVE_BATTLOG
@@ -745,7 +745,7 @@ static void init(void)
     CHART(">settings_load");
     settings_load();
     CHART("<settings_load");
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     dev_settings_loaded();
 #endif
 

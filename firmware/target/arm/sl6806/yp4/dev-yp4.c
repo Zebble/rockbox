@@ -4,6 +4,8 @@
 #include "config.h"
 #include "system.h"
 #include "kernel.h"
+#include "thread.h"
+#include "panic.h"
 #include "devlog.h"
 #include "dev-yp4.h"
 #include <stdlib.h>
@@ -75,6 +77,54 @@ void yp4_dev_return_to_host(void)
     dev_log("%s %ld", YP4_DEV_RETURN_LINE, current_tick);
     sl6806_return_to_rom();
 }
+
+/* The run config's key script, played in a thread of its own so the UI
+ * sees the buttons it holds */
+static char keys_script[256];
+static long keys_stack[DEFAULT_STACK_SIZE / sizeof(long)];
+
+static void keys_thread(void)
+{
+    sleep(HZ);                          /* after the screen is up */
+    dev_log("keys: %s", keys_script);
+    dev_keys(keys_script);
+    dev_log("keys: done");
+    for (;;)
+        sleep(HZ);
+}
+
+void yp4_dev_start_keys(void)
+{
+    if (dev_config("keys", keys_script, sizeof keys_script))
+        create_thread(keys_thread, keys_stack, sizeof keys_stack, 0,
+                      "keys" IF_PRIO(, PRIORITY_USER_INTERFACE) IF_COP(, CPU));
+}
+
+#ifndef BOOTLOADER
+/* The main build: back to the host when the run's time is up or the log
+ * asked for it (the bring-up image checks in its own loop) */
+static long watch_stack[DEFAULT_STACK_SIZE / sizeof(long)];
+
+static void watch_thread(void)
+{
+    char v[8];
+    /* crash=panic: test that a panic gets back to the host */
+    if (dev_config("crash", v, sizeof v) && !strcmp(v, "panic")) {
+        sleep(2 * HZ);
+        panicf("crash=panic test");
+    }
+    while (!yp4_dev_return_due())
+        sleep(HZ / 5);
+    yp4_dev_return_to_host();
+}
+
+void yp4_dev_start_watch(void)
+{
+    create_thread(watch_thread, watch_stack, sizeof watch_stack, 0,
+                  "dev return" IF_PRIO(, PRIORITY_REALTIME) IF_COP(, CPU));
+    yp4_dev_start_keys();
+}
+#endif
 
 void dev_feed(void)
 {

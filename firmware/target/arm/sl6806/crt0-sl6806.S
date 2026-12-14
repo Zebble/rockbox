@@ -15,6 +15,16 @@
     .type reset_handler, function
 reset_handler:
     cpsid   i
+#ifndef BOOTLOADER
+    /* The main build's code is in flash above 0x20000: the window serves
+     * only the first 128 KiB until SFC+0x24 = 0x30 (hardware.md, Flash
+     * window). This code runs from SRAM (app.lds puts .init there). */
+    ldr     r0, =0x30000024
+    movs    r1, #0x30
+    str     r1, [r0]
+    dsb
+    isb
+#endif
     ldr     r0, =SL6806_SCB_VTOR
     ldr     r1, =__vectors_arm
     str     r1, [r0]

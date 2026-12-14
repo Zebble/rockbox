@@ -13,6 +13,7 @@
 #define YP4_DEV
 #ifdef YP4_DEV
 #define HAVE_DEVLOG
+#define DEV_CARD_DIR "/yp4dev"  /* the dev shell's files on the card */
 #define DEV_KEYS_MENU_BACK      /* key scripts: M and B */
 #endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
@@ -23,9 +24,21 @@
 
 #define CONFIG_KEYPAD YP4_PAD
 
-/* Buffers for the main build (codecs and plugins), not used yet. */
+/* Codecs and plugins share one arena under the dev block (app.lds). */
 #define CODEC_SIZE (128 * 1024)
-#define PLUGIN_BUFFER_SIZE (128 * 1024)
+#define PLUGIN_BUFFER_SIZE CODEC_SIZE
+#define HAVE_SHARED_CODEC_PLUGIN_BUFFER
+/* Codecs and plugins must come from this exact build (apps.make) */
+#define HAVE_EXACT_MODULE_API
+/* SRAM map: core from SL6806_LOAD_BASE, then the audio buffer, then this
+ * arena, then the dev block at 0x8f0000 (dev-yp4.h: YP4_DEV_BLOCK). */
+#define YP4_MODULE_BASE (0x008f0000 - CODEC_SIZE)
+/* The core's code and constants run from flash (app.lds): flash offset
+ * 0x20000 up to the end of the stock FIRM slot (hardware.md, Flash). The
+ * dev loop writes it before each run; 0x10000-0x1ffff stays for the header
+ * and boot stub the stock bootloader will start. */
+#define YP4_CODE_FLASH_BASE 0x00c20000
+#define YP4_CODE_FLASH_END  0x00dbb000
 
 /* GC9307, 240 x 296, RGB565 high byte first on the wire (lcd-yp4.c). */
 #define CONFIG_LCD LCD_YP4
@@ -41,6 +54,10 @@
 
 /* Backlight: pad 1.3, on when high; PWM later (hardware.md, Panel). */
 #define HAVE_BACKLIGHT
+
+/* No audio driver yet: a placeholder volume range, software volume. */
+#define HAVE_DUMMY_CODEC
+#define HAVE_SW_VOLUME_CONTROL
 
 /* SD card on SD host B (sd-yp4.c) */
 #define CONFIG_STORAGE STORAGE_SD

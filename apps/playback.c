@@ -1353,7 +1353,7 @@ static bool audio_buffer_undersized(void)
 /* Playback refused: no heap for the playback buffer */
 static void audio_no_memory(void)
 {
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     dev_log_heap(true);
 #endif
     splash(HZ*2, ID2P(LANG_AUDIO_NO_MEMORY));

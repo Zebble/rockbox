@@ -101,6 +101,7 @@
 #define USB_DETECT_BY_REQUEST
 #ifdef YP3_DEV
 #define HAVE_DEVLOG             /* devlog.h; the ring: dev-yp3.c */
+#define HAVE_DEV_SHELL          /* apps/dev_shell.c: tasks, serial shell */
 /* CPU time per thread and in WFI for the dev shell's "load"
  * (kernel-sl6801.c; core_sleep() in system-target.h) */
 #define HAVE_THREAD_CPU_ACCOUNTING

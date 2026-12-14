@@ -242,7 +242,7 @@ void gui_synclist_draw(struct gui_synclist *gui_list)
             list_draw(&screens[i], gui_list);
         skin_mark_dirty(i);
     }
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     dev_list_drawn(gui_list);
 #endif
 }

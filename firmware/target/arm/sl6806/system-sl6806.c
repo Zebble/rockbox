@@ -5,6 +5,10 @@
 #include "system.h"
 #include "tick.h"
 #include "cpu.h"
+#ifdef YP4_DEV
+#include "dev-yp4.h"
+#include "devlog.h"
+#endif
 
 
 #define SYST_ENABLE    (1u << 0)
@@ -13,6 +17,9 @@
 
 void system_init(void)
 {
+#ifdef YP4_DEV
+    yp4_dev_init();     /* the run config and the log ring (dev-yp4.c) */
+#endif
 }
 
 void tick_start(unsigned int interval_in_ms)
@@ -51,7 +58,7 @@ void udelay(uint32_t us)
 #define ROM_VECTORS_SRAM   0x00800000
 #define ROM_PROBE          0x0003cbec
 
-static void __attribute__((noreturn, naked)) rom_probe_loop(uint32_t sp __attribute__((unused)))
+static void __attribute__((noreturn, naked, used)) rom_probe_loop(uint32_t sp __attribute__((unused)))
 {
     __asm__ volatile (
         "msr  msp, r0\n"
@@ -67,10 +74,47 @@ static void __attribute__((noreturn, naked)) rom_probe_loop(uint32_t sp __attrib
         :: "i"(ROM_PROBE | 1));
 }
 
+/* From an exception handler: return from it into thread mode at
+ * rom_probe_loop(SP), so the boot ROM's USB interrupt can get in. A frame
+ * on the ROM's stack below SP: r0 = SP, pc = rom_probe_loop, xPSR Thumb;
+ * no lazy FP state left pending; EXC_RETURN thread mode, MSP, basic frame.
+ * Assumes this is the only active exception. */
+static void __attribute__((noreturn, naked)) exit_to_rom_thread(uint32_t sp __attribute__((unused)))
+{
+    __asm__ volatile (
+        "sub  r1, r0, #32\n"
+        "msr  msp, r1\n"
+        "str  r0, [r1, #0]\n"           /* r0 */
+        "movs r2, #0\n"
+        "str  r2, [r1, #4]\n"
+        "str  r2, [r1, #8]\n"
+        "str  r2, [r1, #12]\n"
+        "str  r2, [r1, #16]\n"          /* r12 */
+        "str  r2, [r1, #20]\n"          /* lr */
+        "ldr  r2, =rom_probe_loop\n"
+        "bic  r2, r2, #1\n"
+        "str  r2, [r1, #24]\n"          /* pc */
+        "mov  r2, #0x01000000\n"
+        "str  r2, [r1, #28]\n"          /* xPSR: Thumb */
+        "ldr  r2, =%0\n"
+        "ldr  r3, [r2]\n"
+        "bic  r3, r3, #1\n"
+        "str  r3, [r2]\n"               /* FPCCR.LSPACT = 0 */
+        "ldr  lr, =0xfffffff9\n"
+        "dsb\n"
+        "isb\n"
+        "bx   lr\n"
+        ".ltorg\n"
+        :: "i"(SL6806_FPCCR));
+}
+
 void sl6806_return_to_rom(void)
 {
     disable_irq();
     REG(SL6806_SYST_CSR) = 0;
+    /* A tick that came due with interrupts off (a panic's wait) would fire
+     * through the ROM's table once its loop turns them on */
+    REG(SL6806_SCB_ICSR) = (1u << 25) | (1u << 27);
     for (unsigned i = 0; i < 8; ++i) {
         REG(SL6806_NVIC_ICER0 + 4 * i) = 0xffffffffu;
         REG(SL6806_NVIC_ICPR0 + 4 * i) = 0xffffffffu;
@@ -80,8 +124,44 @@ void sl6806_return_to_rom(void)
 
     REG(SL6806_SCB_VTOR) = ROM_VECTORS_SRAM;
     __asm__ volatile ("dsb\n isb" ::: "memory");
+    uint32_t ipsr;
+    __asm__ volatile ("mrs %0, ipsr" : "=r"(ipsr));
+    if (ipsr & 0x1ff)
+        exit_to_rom_thread(*(volatile uint32_t *)0x0);
     rom_probe_loop(*(volatile uint32_t *)0x0);
 }
+
+#ifdef YP4_DEV
+/* Faults and unexpected interrupts (UIE, system-arm-micro.c): log where,
+ * then back to the host. The stacked frame is read as it is: a fault from
+ * a broken stack may fault again here. */
+void __attribute__((naked)) sl6806_fault_entry(void)
+{
+    __asm__ volatile (
+        "tst   lr, #4\n"
+        "ite   eq\n"
+        "mrseq r0, msp\n"
+        "mrsne r0, psp\n"
+        "mov   r1, lr\n"
+        "b     sl6806_fault\n");
+}
+
+void __attribute__((noreturn, used)) sl6806_fault(const uint32_t *frame,
+                                                  uint32_t exc_return)
+{
+    uint32_t ipsr;
+    __asm__ volatile ("mrs %0, ipsr" : "=r"(ipsr));
+    dev_log_raw("FAULT: exception %lu, pc %08lx lr %08lx, cfsr %08lx hfsr %08lx "
+                "mmfar %08lx bfar %08lx, exc_return %08lx",
+                (unsigned long)(ipsr & 0x1ff), (unsigned long)frame[6],
+                (unsigned long)frame[5], (unsigned long)REG(SL6806_SCB_CFSR),
+                (unsigned long)REG(SL6806_SCB_HFSR), (unsigned long)REG(SL6806_SCB_MMFAR),
+                (unsigned long)REG(SL6806_SCB_BFAR), (unsigned long)exc_return);
+    sl6806_return_to_rom();
+    for (;;)
+        ;
+}
+#endif
 
 void system_reboot(void)
 {
@@ -90,8 +170,17 @@ void system_reboot(void)
 
 void system_exception_wait(void)
 {
+#ifdef YP4_DEV
+    /* The panic stays on screen 10 s, then panicf() calls system_reboot():
+     * back to the host. (From an interrupt handler the boot ROM's USB IRQ
+     * may not get in: then the player needs M + plug-in.) */
+    uint32_t t0 = sl6806_usec();
+    while (sl6806_usec() - t0 < 10000000u)
+        ;
+#else
     for (;;)
         ;
+#endif
 }
 
 int system_memory_guard(int newmode)
@@ -119,3 +208,19 @@ void discard_dcache_range(const void *p, unsigned int n)
 {
     (void)p; (void)n; commit_dcache();
 }
+
+/* Not there yet: no I2C, no debug screens, no user timer (timer_set()
+ * fails, so plugins that want the user timer go without it). */
+void i2c_init(void) {}
+bool dbg_ports(void) { return false; }
+bool dbg_hw_info(void) { return false; }
+
+bool timer_set(long cycles, bool start)
+{
+    (void)cycles;
+    (void)start;
+    return false;
+}
+
+bool timer_start(void) { return false; }
+void timer_stop(void) {}

@@ -922,7 +922,7 @@ static void pcmbuf_pcm_callback(const void **start, size_t *size)
     }
 
     /*- Process the new one -*/
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     if (index == chunk_widx && !fade_out_complete)
         dev_pcm_starved(track_change);  /* ran dry: an underrun, or a track's end */
 #endif
@@ -996,7 +996,7 @@ void pcmbuf_play_stop(void)
 
     /* Reset channel */
     mixer_channel_stop(PCM_MIXER_CHAN_PLAYBACK);
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     dev_pcm_stopped();
 #endif
 

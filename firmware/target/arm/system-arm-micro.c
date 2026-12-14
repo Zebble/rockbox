@@ -44,6 +44,17 @@ void __attribute__((naked)) __div0(void)
 {
     asm volatile ("b yp3_fault_divzero_entry");
 }
+#elif CONFIG_CPU == SL6806 && defined(YP4_DEV)
+/* Dev builds log the fault and go back to the host (system-sl6806.c) */
+void __attribute__((naked)) UIE(void)
+{
+    asm volatile ("b sl6806_fault_entry");
+}
+
+void __div0(void)
+{
+    while (1);
+}
 #else
 void UIE(void)
 {

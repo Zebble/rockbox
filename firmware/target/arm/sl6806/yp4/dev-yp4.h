@@ -32,5 +32,10 @@ void yp4_dev_init(void);
 bool yp4_dev_return_due(void);
 /* Log the return line and go back to ROM USB */
 void yp4_dev_return_to_host(void) __attribute__((noreturn));
+/* Play the run config's key script (keys=...) in a thread */
+void yp4_dev_start_keys(void);
+/* Main build: start the thread that returns to the host when due, and
+ * the key script */
+void yp4_dev_start_watch(void);
 #endif
 #endif

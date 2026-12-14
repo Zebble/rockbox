@@ -73,3 +73,19 @@
 - [ ] The board has unpopulated speaker pads. Check for a fitted vs empty amplifier footprint
       (photo of the board near the pads); analyst: stock's speaker/amp-enable pad and settings.
       Never connect a speaker straight to the headphone output.
+
+## Full build (started 2026-12-14)
+- [x] Links and boots from SRAM to the main menu (build/yp4, `arb yp4 run build/yp4/rockbox.elf`;
+      `arb yp4 fb build/yp4/rockbox.elf` reads the screen back after the run)
+- [x] Panics and faults return to the host on their own (log keeps the text and a stack scan;
+      `--set crash=panic` main build, `--set crash=fault` bring-up image)
+- [x] Code and constants run from flash (2026-12-14): flash 0x20000+ (FIRM slot, stock
+      overwritten with the user's OK), data in SRAM; heap 387 KiB. `arb yp4 run` writes the
+      changed sectors (~11 s for all 92) and the ROM's `init` turns the window on; crt0 sets
+      SFC+0x24 = 0x30 from SRAM so the window serves above 128 KiB. Files opens and lists the card.
+- [ ] Flash speed: single-line 0x03 reads; stock runs quad 0xeb at 64 MHz (xip-facts Q3)
+- [ ] Boot without USB: header + stub in the FIRM slot for the stock bootloader (xip-facts Q4)
+- [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
+- [ ] Audio driver (now a silent sink that keeps playback timing), USB, user timer, debug screens
+- [ ] Panic text: the leftmost columns are cut off on the panel (column offset?)
+

@@ -19,7 +19,7 @@ main.c
 #ifdef HAVE_SHARED_CODEC_PLUGIN_BUFFER
 module_arena.c
 #endif
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
 dev_shell.c
 #endif
 #ifdef HAVE_BATTLOG
@@ -318,6 +318,8 @@ keymaps/keymap-shanlingq1.c
 keymaps/keymap-echor1.c
 #elif CONFIG_KEYPAD == YP3_PAD
 keymaps/keymap-yp3.c
+#elif CONFIG_KEYPAD == YP4_PAD
+keymaps/keymap-yp4.c
 #elif CONFIG_KEYPAD == SURFANS_F28_PAD
 keymaps/keymap-surfansf28.c
 #elif CONFIG_KEYPAD == RG_NANO_PAD

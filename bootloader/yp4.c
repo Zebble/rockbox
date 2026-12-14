@@ -17,7 +17,9 @@
 #include "adc.h"
 #include "sd.h"
 #include "sdmmc.h"
+#include "crc32.h"
 #include <string.h>
+#include <stdlib.h>
 
 void show_logo(void);
 
@@ -39,6 +41,12 @@ static void sd_check(void)
             rc, sd_buf[510], sd_buf[511], sd_buf[450],
             (unsigned long)(sd_buf[454] | sd_buf[455] << 8 |
                             sd_buf[456] << 16 | (uint32_t)sd_buf[457] << 24));
+    uint32_t part = sd_buf[454] | sd_buf[455] << 8 | sd_buf[456] << 16 |
+                    (uint32_t)sd_buf[457] << 24;
+    if (rc == 0 && part && sd_read_sectors(part, 1, sd_buf) == 0)
+        dev_log("partition 1 boot sector: \"%.8s\" \"%.8s\", signature %02x %02x",
+                (const char *)sd_buf + 3, (const char *)sd_buf + 82,
+                sd_buf[510], sd_buf[511]);
     t0 = dev_usec();
     for (int i = 0; i < 32 && rc == 0; i++)
         rc = sd_read_sectors(64 + i * 64, 64, sd_buf);
@@ -126,27 +134,11 @@ static void sd_write_check(void)
     printf("SD write: %s", bad == 0 && rrc == 0 ? "ok" : "FAILED");
 }
 
-/* The run config's key script, played in a thread of its own so the main
- * loop sees the buttons it holds */
-static char keys_script[256];
-static long keys_stack[DEFAULT_STACK_SIZE / sizeof(long)];
-
-static void keys_thread(void)
-{
-    sleep(HZ);                          /* after the screen is up */
-    dev_log("keys: %s", keys_script);
-    dev_keys(keys_script);
-    dev_log("keys: done");
-    for (;;)
-        sleep(HZ);
-}
-
 void main(void) NORETURN_ATTR;
 void main(void)
 {
     system_init();
     kernel_init();
-    yp4_dev_init();
     power_init();
     button_init();
     enable_irq();
@@ -172,9 +164,74 @@ void main(void)
     if (dev_config("sdtest", v, sizeof v) && !strcmp(v, "write"))
         sd_write_check();
 
-    if (dev_config("keys", keys_script, sizeof keys_script))
-        create_thread(keys_thread, keys_stack, sizeof keys_stack, 0,
-                      "keys" IF_PRIO(, PRIORITY_USER_INTERFACE) IF_COP(, CPU));
+    /* flash=read: the window as the host's `init` left it: its register and
+     * the first words of the flashed image. flashcall=ADDR (hex): call the
+     * function there (one that only returns), to test running from flash. */
+    if (dev_config("flash", v, sizeof v) && !strcmp(v, "read")) {
+        dev_log("flash: window reg %08lx clk %08lx",
+                (unsigned long)REG(0x30000020), (unsigned long)REG(0x400800a0));
+        const volatile uint32_t *w = (const volatile uint32_t *)0x00c20000;
+        dev_log("flash: c20000 %08lx %08lx %08lx %08lx", (unsigned long)w[0],
+                (unsigned long)w[1], (unsigned long)w[2], (unsigned long)w[3]);
+    }
+    /* flash=widen: the two writes stock makes before its first fetch above
+     * flash 0x20000 (xip-facts.md Q7), one at a time, reading 0xc20000 after
+     * each */
+    if (dev_config("flash", v, sizeof v) && !strcmp(v, "widen")) {
+        const volatile uint32_t *w = (const volatile uint32_t *)0x00c20000;
+        dev_log("widen: 40000024 %08lx gates %08lx/%08lx, c20000 %08lx",
+                (unsigned long)REG(0x40000024), (unsigned long)REG(0x40080074),
+                (unsigned long)REG(0x40080064), (unsigned long)w[0]);
+        REG(0x40080074) |= 1u << 2;
+        REG(0x40080064) |= 1u << 2;
+        uint32_t t0 = dev_usec();
+        while (!(REG(0x40080064) & (1u << 2)) && dev_usec() - t0 < 100000)
+            ;
+        dev_log("widen: gate 0x22 on (%08lx), c20000 %08lx",
+                (unsigned long)REG(0x40080064), (unsigned long)w[0]);
+        REG(0x40000024) &= ~(1u << 1);
+        dev_log("widen: 40000024 bit 1 clear (%08lx), c20000 %08lx %08lx",
+                (unsigned long)REG(0x40000024), (unsigned long)w[0], (unsigned long)w[1]);
+    }
+    /* flash=sweep: the controller's clock divider and SFC+0x24 (a sampling
+     * delay?) against window reads of 0xc00000 (header) and 0xc20000 */
+    if (dev_config("flash", v, sizeof v) && !strcmp(v, "sweep")) {
+        static const uint8_t divs[] = { 2, 4, 8, 16 };
+        static const uint32_t timings[] = { 0, 0x30 };
+        const volatile uint32_t *lo = (const volatile uint32_t *)0x00c00000;
+        const volatile uint32_t *hi = (const volatile uint32_t *)0x00c20000;
+        for (unsigned d = 0; d < ARRAYLEN(divs); d++)
+            for (unsigned t = 0; t < ARRAYLEN(timings); t++) {
+                int old = disable_irq_save();
+                REG(0x400800a0) &= ~1u;
+                REG(0x400800a0) = (REG(0x400800a0) & ~(0xfu << 8)) |
+                                  ((uint32_t)(divs[d] - 1) << 8);
+                REG(0x400800a0) |= 1u;
+                REG(0x30000024) = timings[t];
+                __asm__ volatile ("dsb\n isb" ::: "memory");
+                uint32_t l = lo[0], h0 = hi[0], h1 = hi[1];
+                restore_irq(old);
+                dev_log("sweep div %u timing %02lx: c00000 %08lx c20000 %08lx %08lx",
+                        divs[d], (unsigned long)timings[t], (unsigned long)l,
+                        (unsigned long)h0, (unsigned long)h1);
+            }
+    }
+    char a[12];
+    if (dev_config("flashcall", a, sizeof a)) {
+        uint32_t addr = strtoul(a, NULL, 16) | 1;
+        dev_log("flashcall %08lx", (unsigned long)addr);
+        ((void (*)(void))addr)();
+        dev_log("flashcall: returned");
+    }
+
+    /* crash=fault: an undefined instruction, to test the fault handler's
+     * log and return to the host (system-sl6806.c) */
+    if (dev_config("crash", v, sizeof v) && !strcmp(v, "fault")) {
+        dev_log("crash: undefined instruction");
+        __asm__ volatile ("udf #0");
+    }
+
+    yp4_dev_start_keys();
 
     long next_log = current_tick, next_draw = current_tick;
     int shown = -1;

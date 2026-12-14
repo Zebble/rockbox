@@ -446,8 +446,10 @@ static void ui_run_request(char *path)
     if (!strncmp(path, "@cfg:", 5)) {
         /* as loading a theme or .cfg from the file browser */
         bool ok = settings_load_config(path + 5, true);
+#ifdef HAVE_USB_POWER
         if (dev_usb_mode >= 0)  /* settings_apply() set the user's USB mode */
             usb_set_mode(dev_usb_mode);
+#endif
         dev_log("cfg %s: %s", path + 5, ok ? "loaded" : "failed");
         return;
     }
@@ -1800,10 +1802,12 @@ static void health_thread(void)
         /* the usb= config wins over the "USB Mode" setting, which monkey
          * and crawl runs change through the menus: a USB cycle then came
          * back as mass storage, out of reach of the shell */
+#ifdef HAVE_USB_POWER
         if (dev_usb_mode >= 0 && global_settings.usb_mode != dev_usb_mode) {
             global_settings.usb_mode = dev_usb_mode;
             usb_set_mode(dev_usb_mode);
         }
+#endif
         struct mp3entry *id3 = audio_current_track();
         bool playing = audio_status() == AUDIO_STATUS_PLAY && id3;
         /* underruns since last time: count those mid-track while playing */
@@ -1943,9 +1947,16 @@ static void dev_usb(void)
     char v[16];
     if (!dev_config("usb", v, sizeof v) || !strcmp(v, "0"))
         return;
+#ifndef HAVE_USB_POWER
+    /* no USB modes on this target (yet) */
+    dev_log("usb=%s: no USB mode support, ignored", v);
+    return;
+#endif
     bool storage = !strcmp(v, "storage");
+#ifdef HAVE_USB_POWER
     dev_usb_mode = storage ? USB_MODE_MASS_STORAGE : USB_MODE_CHARGE;
     usb_set_mode(dev_usb_mode);
+#endif
     sdlog_on = dev_config("sdlog", v, sizeof v) && strcmp(v, "0");
 #ifdef USB_ENABLE_SERIAL
     if (!storage) {

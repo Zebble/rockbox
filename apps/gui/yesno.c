@@ -238,7 +238,7 @@ enum yesno_res gui_syncyesno_run_w_tmo(int ticks, enum yesno_res tmo_default_res
     {
         tmo_default_res = YESNO_TMO;
     }
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     dev_yesno(main_message->message_lines, main_message->nb_lines);
 #endif
 

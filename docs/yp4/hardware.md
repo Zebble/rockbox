@@ -92,6 +92,10 @@ evidence; ROM addresses are CPU addresses, bootloader ones SRAM (0x81fc00 =
 flash 0x60). CONFIRMED = the analyst saw the read/compare; LIKELY = inferred.
 
 - Boot ROM: 512 KiB at 0x0-0x7FFFF, zeros above. (measured)
+- Entering download mode (user, 2026-12-14): hold M and plug in USB. When
+  that does not bring up ROM USB (e.g. after a hang), keep holding M and
+  also press and hold Centre (the PMU power key): it then comes up. LIKELY
+  the power key forces a power-on/reset while M selects download.
 - **The M + USB download entry is in the boot ROM**, so no flash write can
   remove it. At reset the ROM reads pads 1.9 and 5.5 (pulled, code 8, LIKELY
   pull-up), after ~1 ms; either low = strap asserted (active low). CONFIRMED
@@ -462,8 +466,41 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
   2978 of 18419 odd stock pointers in that range land on a PUSH/STMDB at
   ptr-0xc00000, vs ~150 for bases 0xc10000/0xbf0000. (read from stock, statistics)
   Whether XIP fetches are cached: unknown (YP3 linker notes "uncached XIP").
+- MEASURED 2026-12-14: in ROM USB, a ROM read_mem of 0xc00000 returns
+  nothing and the ROM's USB stops answering after it (needs M + plug-in).
+  The window is not usable as the ROM leaves it: never read it before the
+  flash controller and window are set up.
+- Flash controller (SFC) at 0x30000000, analyst sheet re-yp4/out/xip-facts.md.
+  Mapping is 1:1 (CPU 0xc00000 + flash offset); the window works only while
+  SFC+0x20 bit 25 is set. In ROM USB everything reads 0 (SFC+0x00, +0x20,
+  clock 0x400800a0). MEASURED.
+- MEASURED: after the host's USB `init` (cmd 0x81): SFC+0x00 = 0x01, SFC+0x20 =
+  0x02a09503 (single-line 0x03, window on), 0x400800a0 = 0x101 (divider 2),
+  0x30000204 = 0. Window reads then match the flash at 0xc00000, 0xc10000,
+  0xc13d00, but read 0 (ROM read_mem) or 0xFF (our code) at 0xc20000,
+  0xc7c000, 0xcb4b7c, 0xd00000: only low flash (< 0x20000?) is mapped. The
+  controller's command reads are right there. Code linked at 0xc20000 hangs
+  at its first fetch (blank screen).
+- **MEASURED: SFC+0x24 = 0x30 opens the window above 128 KiB.** With 0 (the
+  ROM init's value) window reads above ~0x20000 return 0 (or 0xFF); with
+  0x30, 0xc20000 reads the flash exactly, at dividers 2, 4, 8 and 16. The
+  stock bootloader writes 0x30 there before jumping to FIRM (xip-facts Q8);
+  FIRM writes 0x50. What the field means is unknown (not a sample delay:
+  low addresses read right either way).
+- Gate 0x22 and 0x40000024 bit 1 (written by FIRM before its first high
+  fetch) changed the wrong values read at 0xc20000 but did not fix them.
+- MEASURED: our own set-up from ROM USB state (divider 16, 0x30000204 bit 8,
+  then a window read) hung the bus: no fault, no return.
   Not read in ROM mode: the SL6801 needs its XIP map register set first.
 - Second core: likely (stock string "cpu1 lcd status"; YP3 SL6801 has two). GUESS.
+
+## Returning to the ROM from any state (MEASURED 2026-12-14)
+- From an exception handler the ROM's USB interrupt can't preempt: exception
+  return into thread mode at the ROM loop works (fault test: back in 1.5 s).
+- A SysTick that came due while interrupts were off (a panic's 10 s wait)
+  stays pending; once the ROM loop enables interrupts it fires through the
+  ROM's table and the return never comes. Clear ICSR PENDSTCLR/PENDSVCLR
+  (0xE000ED04 bits 25, 27) first: then a panic is back in 12 s.
 
 ## Unknown / to measure
 - XIP cache; clock rate (PLL as ROM leaves it).

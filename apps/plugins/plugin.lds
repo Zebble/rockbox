@@ -141,6 +141,13 @@ OUTPUT_FORMAT(elf32-littlemips)
 #define CODEC_ORIGIN SL6801_MODULE_BASE
 #define PLUGIN_ORIGIN SL6801_MODULE_BASE
 
+#elif CONFIG_CPU == SL6806
+/* Codec and plugin images share one arena (config/yp4.h, sl6806/app.lds). */
+#define DRAMORIG SL6806_LOAD_BASE
+#define DRAMSIZE (YP4_MODULE_BASE - DRAMORIG)
+#define CODEC_ORIGIN YP4_MODULE_BASE
+#define PLUGIN_ORIGIN YP4_MODULE_BASE
+
 #else
 # error "DRAM/IRAM memory map not defined!"
 #endif

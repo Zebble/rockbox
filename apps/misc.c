@@ -719,7 +719,7 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
             unpause_action(true);
             return SYS_CAR_ADAPTER_RESUME;
 #endif
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
         case SYS_DEV_RUN:   /* 0 for a UI ping: nothing ran */
             return dev_ui_run() ? SYS_DEV_RUN : 0;
 #endif

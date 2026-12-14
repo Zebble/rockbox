@@ -378,7 +378,7 @@ void splashf(int ticks, const char *fmt, ...)
     /* If fmt is a lang ID then get the corresponding string (which
        still might contain % place holders). */
     fmt = P2STR((unsigned char *)fmt);
-#ifdef HAVE_DEVLOG
+#ifdef HAVE_DEV_SHELL
     va_start(ap, fmt);
     dev_splash(fmt, ap);
     va_end(ap);

@@ -205,6 +205,19 @@ void dev_serial_state(char *buf, size_t size)
 /* Formatted with interrupts on, then copied into the ring masked: masked
  * formatting took milliseconds a line on the YP3 (vuprintf from XIP), and
  * its Bluetooth interrupt must run every 1.25 ms or a packet is lost. */
+#ifndef HAVE_DEV_SHELL
+/* Without the dev shell (apps/dev_shell.c) a message is a log line */
+void dev_msg(const char *kind, const char *fmt, ...)
+{
+    char text[96];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    dev_log("%s: %s", kind, text);
+}
+
+#endif
 void dev_log(const char *fmt, ...)
 {
     char line[LOG_LINE_BYTES];

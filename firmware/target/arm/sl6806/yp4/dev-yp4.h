@@ -26,6 +26,7 @@
 
 #if !defined(__ASSEMBLER__) && !defined(YP4_DEV_LAYOUT_ONLY)
 #include <stdbool.h>
+#include <stdint.h>
 /* The log, the run config and the return time; first thing after kernel_init */
 void yp4_dev_init(void);
 /* The host started this run (a run config was there at boot) */
@@ -40,4 +41,18 @@ void yp4_dev_start_keys(void);
  * the key script */
 void yp4_dev_start_watch(void);
 #endif
+/* PCM driver counters, for the tone test */
+struct yp4_pcm_stats {
+    bool ready;             /* the codec came up */
+    uint32_t status;        /* the codec's playback status word now */
+    unsigned irqs, chunks;
+    unsigned long bytes;
+    unsigned no_done;       /* IRQs without the done event */
+    unsigned long callback_max; /* longest PCM core callback, us */
+    unsigned long start_max;    /* longest transfer start, us */
+    unsigned long handler_total; /* all handler time, us */
+    unsigned long handler_max;  /* longest handler, us */
+};
+const struct yp4_pcm_stats *yp4_pcm_stats(void);
+
 #endif

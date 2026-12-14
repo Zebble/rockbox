@@ -130,6 +130,7 @@
 #define SL6806_LCDC        0x400d9000
 
 /* Cortex-M system registers */
+#define SL6806_NVIC_ISER0  0xe000e100
 #define SL6806_NVIC_ICER0  0xe000e180
 #define SL6806_NVIC_ICPR0  0xe000e280
 #define SL6806_SCB_ICSR    0xe000ed04   /* bit 25 PENDSTCLR, bit 27 PENDSVCLR */

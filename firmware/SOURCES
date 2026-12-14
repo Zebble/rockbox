@@ -2098,6 +2098,7 @@ target/arm/sl6801/yp3/bt-dev-yp3.c
 target/arm/sl6806/crt0-sl6806.S
 target/arm/sl6806/vectors-sl6806.S
 target/arm/sl6806/system-sl6806.c
+target/arm/sl6806/codec-sl6806.c
 #ifndef BOOTLOADER
 target/arm/sl6806/flash-sl6806.c
 #endif

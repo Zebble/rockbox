@@ -380,6 +380,35 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   mode the charger is however stock (or a PMU reset) left it, and nothing
   supervises it. LIKELY. Reset default of 0x17 bit 2: unknown.
 
+## Audio (clean-room analyst + measured, 2026-12-15)
+
+Analyst sheet: re-yp4/out/audio-facts.md (static, stock FIRM). The codec block, audio PLL, gates and analog
+section match the SL6801's; the data path does not.
+
+- Codec at 0x40009000 ("C+n"), IRQ 30; gate 0x25 (codec), gate 0x20 (codec RAM, on only while
+  C+0x400..0x5ff is cleared with 0x40000020 bit 2 set); clock id 0x13 = 0x40080088 bit 0; 0x400f70d8 bit 1
+  set at init (meaning unknown). Reset strobe: C+0x000 bit 28 for 1 ms.
+- No data port and no general DMA: the codec fetches samples from RAM itself. Per transfer: C+0x10c =
+  address, C+0x108[31:16] = bytes (multiple of 4, at most 65532), C+0x104 = ((3*bytes/4) << 16) | 1.
+  C+0x108 bit 4 = enable, bit 2 = 16-bit samples; status bits are cleared by writing the word back.
+  Stop: C+0x120 = 0x80000777, C+0x104 |= 4, clear C+0x108 bit 4. MEASURED 2026-12-15:
+  - bit 8 = transfer done: 22.4 ms into a 23.2 ms transfer; 16 bytes: 2 us.
+  - Starting the next transfer on bit 8 (polled) leaves no gap: 20 x 1764 bytes took 199.2 ms for 200 ms
+    of audio; 20 x 4096, 463.6 ms for 464.4 ms.
+  - bit 10 fires once (5 ms into a 4096-byte transfer) and not again in a chain: not usable for queuing.
+- Audio PLL 0x40080010/14: f = 24 MHz * (N + 1 + F/2^17) / 4; 44.1k family N=2 F=0x186c2 (22.5792 MHz),
+  48k family N=3 F=0x3126 (24.576 MHz); enable 0x40080010 bits 31:30, lock bit 28. DAC rate code
+  C+0x100[11:8] (44.1k = 8, 48k = 7), channel mask [22:20] = 3 (headphone L/R), handshake C+0x114 bit 1.
+- Headphone outputs: ch0/ch1, powered up only after the DAC runs on silence (pop avoidance); trims from
+  the efuse word 0x4009902c (gate 0x58). Digital volume C+0x138/0x158/0x178 bits 8:0 (0 = unity; step
+  size unmeasured). Analog gain C+0x30 stays 0.
+- Jack detect pad 1.5 (low = plugged). A speaker amp enable on pad 3.0 (high = on) exists in stock's
+  model; whether the YP4 has a speaker is unchecked.
+- MEASURED 2026-12-15: a 1 kHz tone at 44.1 kHz plays clean on the headphones (by ear), 101 transfers/s
+  of 1764 bytes; the IRQ handler takes 0.18 ms.
+- Code speed from XIP flash: a loop over 882 samples took 5.7 ms (about 400 cycles per sample at
+  64 MHz) with the codec idle. The flash read cache (0x30000800) is likely off.
+
 ## Panel (clean-room analyst fact sheet, 2026-12-14)
 - **MEASURED 2026-12-14 (arb yp4 lcd, ROM USB, payload/lcd.c): the panel
   works with these facts.** Pads, clock steps, controller words, pin select,

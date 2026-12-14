@@ -1,43 +1,147 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* YP4 PCM: no audio driver yet. A silent sink that takes buffers at the
- * playback rate from the tick, so playback runs and keeps its timing. */
+/* YP4 PCM: 44.1 kHz 16-bit stereo to the headphone jack. The codec fetches
+ * each transfer from RAM by itself (codec-sl6806.c); its "transfer done"
+ * event (measured ~0.8 ms before the last sample plays) queues the next
+ * chunk from IRQ 30. Volume is in software (pcm_sw_volume). */
 #include "config.h"
 #include "system.h"
 #include "kernel.h"
 #include "pcm.h"
 #include "pcm-internal.h"
 #include "pcm_sink.h"
+#include "codec-sl6806.h"
+#ifdef YP4_DEV
+#include "dev-yp4.h"
+#endif
 
-#define BYTES_PER_TICK (44100 * 4 / HZ)   /* 16-bit stereo */
+/* One transfer at most: stop then halts within ~46 ms of stale audio */
+#define CHUNK_BYTES 8192u
 
 static const unsigned long frequencies[] = { SAMPR_44 };
-static size_t left;             /* bytes of the current buffer still "playing" */
-static bool running;
-static int locked;              /* the tick skips its turn while set */
+static uint32_t silence[4];
+static const uint8_t *next;     /* the rest of the current buffer */
+static size_t remaining;
+static bool playing;
+static bool ready;              /* the codec came up */
+static int locked;
+#ifdef YP4_DEV
+static struct yp4_pcm_stats stats;
 
-static void sink_tick(void)
+const struct yp4_pcm_stats *yp4_pcm_stats(void)
 {
-    if (!running || locked)
-        return;
-    size_t budget = BYTES_PER_TICK;
-    while (left <= budget) {
-        budget -= left;
-        const void *addr;
-        size_t size;
-        if (!pcm_play_dma_complete_callback(PCM_DMAST_OK, &addr, &size)) {
-            running = false;
-            left = 0;
-            return;
-        }
-        pcm_play_dma_status_callback(PCM_DMAST_STARTED);
-        left = size;
-    }
-    left -= budget;
+    stats.ready = ready;
+    stats.status = sl6806_codec_status();
+    return &stats;
+}
+#endif
+
+static void nvic_codec(bool on)
+{
+    uint32_t bit = 1u << (SL6806_CODEC_IRQ & 31);
+    uint32_t reg = (on ? SL6806_NVIC_ISER0 : SL6806_NVIC_ICER0) + 4 * (SL6806_CODEC_IRQ >> 5);
+    *(volatile uint32_t *)reg = bit;
 }
 
+/* The chunk after the running one, made ready while the running one plays
+ * so that "done" starts it at once: the PCM core's callback (software
+ * volume included) then runs while audio plays, not in the gap */
+static const uint8_t *pend;
+static size_t pend_bytes;       /* 0: nothing more to play */
+
+static void prepare_next(void)
+{
+    pend_bytes = 0;
+    if (!remaining) {
+        const void *addr;
+        size_t size;
+#ifdef YP4_DEV
+        uint32_t t = sl6806_usec();
+#endif
+        bool more = pcm_play_dma_complete_callback(PCM_DMAST_OK, &addr, &size);
+#ifdef YP4_DEV
+        uint32_t spent = sl6806_usec() - t;
+        if (spent > stats.callback_max)
+            stats.callback_max = spent;
+#endif
+        if (!more)
+            return;
+        next = addr;
+        remaining = size & ~3u;
+        pcm_play_dma_status_callback(PCM_DMAST_STARTED);
+    }
+    pend = next;
+    pend_bytes = MIN(remaining, CHUNK_BYTES);
+    next += pend_bytes;
+    remaining -= pend_bytes;
+}
+
+/* Start the prepared chunk, then prepare the one after */
+static void start_next(void)
+{
+    if (!pend_bytes) {
+        playing = false;
+        return;
+    }
+#ifdef YP4_DEV
+    stats.chunks++;
+    stats.bytes += pend_bytes;
+#endif
+#ifdef YP4_DEV
+    uint32_t t = sl6806_usec();
+#endif
+    sl6806_codec_start(pend, pend_bytes);
+#ifdef YP4_DEV
+    uint32_t spent = sl6806_usec() - t;
+    if (spent > stats.start_max)
+        stats.start_max = spent;
+#endif
+    prepare_next();
+}
+
+void sl6806_codec_irq(void)
+{
+    uint32_t status = sl6806_codec_status();
+    sl6806_codec_ack(status);
+#ifdef YP4_DEV
+    uint32_t t = sl6806_usec();
+    stats.irqs++;
+    if (!(status & SL6806_CODEC_EV_A))
+        stats.no_done++;
+#endif
+    if ((status & SL6806_CODEC_EV_A) && playing)
+        start_next();
+#ifdef YP4_DEV
+    uint32_t spent = sl6806_usec() - t;
+    if (spent > stats.handler_max)
+        stats.handler_max = spent;
+    stats.handler_total += spent;
+#endif
+}
+
+/* Bring the codec up at 44.1 kHz: the DAC on silence first, then the
+ * analog outputs, so they power up on a steady signal */
 static void sink_init(void)
 {
-    tick_add_task(sink_tick);
+    bool ok = sl6806_codec_init() && sl6806_codec_set_rate(SAMPR_44);
+    if (ok) {
+        sl6806_codec_volume(0);
+        sl6806_codec_ack(sl6806_codec_status());
+        sl6806_codec_enable(true);
+        sl6806_codec_start(silence, sizeof silence);
+        uint32_t t0 = sl6806_usec();
+        while (!(sl6806_codec_status() & SL6806_CODEC_EV_A))
+            if (sl6806_usec() - t0 > 10000) {
+                ok = false;
+                break;
+            }
+        sl6806_codec_ack(sl6806_codec_status());
+    }
+    if (ok) {
+        sl6806_codec_analog(true);
+        sl6806_codec_enable(true);
+        nvic_codec(true);
+    }
+    ready = ok;
 }
 
 static void sink_postinit(void) {}
@@ -46,31 +150,43 @@ static void sink_set_freq(uint16_t freq) { (void)freq; }
 static void sink_lock(void)
 {
     int old = disable_irq_save();
-    locked++;
+    if (locked++ == 0)
+        nvic_codec(false);
     restore_irq(old);
 }
 
 static void sink_unlock(void)
 {
     int old = disable_irq_save();
-    locked--;
+    if (--locked == 0 && ready)
+        nvic_codec(true);
     restore_irq(old);
 }
 
 static void sink_play(const void *addr, size_t size)
 {
-    (void)addr;
+    if (!ready)
+        return;
     int old = disable_irq_save();
-    left = size;
-    running = true;
+    next = addr;
+    remaining = size & ~3u;
+    playing = true;
+    sl6806_codec_enable(true);
+    prepare_next();
+    start_next();
     restore_irq(old);
 }
 
 static void sink_stop(void)
 {
     int old = disable_irq_save();
-    running = false;
-    left = 0;
+    playing = false;
+    remaining = 0;
+    pend_bytes = 0;
+    if (ready) {
+        sl6806_codec_stop();
+        sl6806_codec_ack(sl6806_codec_status());
+    }
     restore_irq(old);
 }
 

@@ -86,12 +86,19 @@
 - [x] Flash speed (2026-12-14): quad 0xeb at 48 MHz, set at reset from SRAM (flash-sl6806.c);
       window reads ~6x the single-line 12 MHz rate
 - [ ] Flash at 64 MHz (stock's): misreads with SFC+0x24 = 0x30/0x40/0x50; try SFC+0x00 = 0x41
-- [ ] SRAM cache block at 0x30000800 (xip-facts Q9): stock enables it; untried
+- [ ] SRAM cache block at 0x30000800 (xip-facts Q9): stock enables it; untried (XIP code measured very slow, 2026-12-15)
 - [x] Boot without USB (2026-12-14): the stock bootloader starts Rockbox from the FIRM slot,
       on USB or battery; panics, faults and power_off reboot into it when no host started the run
 - [ ] Power-off: which PMU write turns the player off (power_off reboots for now)
+- [ ] `make zip` stops at the codecs that overflow the arena; until they fit, in build/yp4:
+      `../../tools/buildzip.pl --app= -m '"yp4"' -i '"254"' -o $PWD/rockbox.zip -r ../.. \
+      --rbdir=/.rockbox -f 2 -DYP4_SL6806 rockbox.yp4` (-f 2: with fonts). Unzipped to the
+      card's root it gives the default 18 px font (checked 2026-12-14).
 - [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
-- [ ] Audio driver (now a silent sink that keeps playback timing), USB, user timer, debug screens
+- [x] Audio driver: 44.1 kHz to the headphones, clean 1 kHz tone (2026-12-15)
+- [ ] Audio: hardware volume (C+0x138 step size), other rates, jack detect / speaker, a music file
+- [ ] Code from flash is slow (~400 cycles per sample in a simple loop): flash cache first
+- [ ] USB, user timer, debug screens
 - [x] Rounded display corners measured (2026-12-14): radius ~60-64 px, no column offset
       (hardware.md, Panel)
 - [x] UI clear of the corners (2026-12-14): LCD_SB_INSET_* / LCD_UI_INSET_* (config/yp4.h) inset

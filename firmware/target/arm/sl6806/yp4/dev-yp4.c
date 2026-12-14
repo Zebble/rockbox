@@ -9,6 +9,8 @@
 #include "devlog.h"
 #include "dev-yp4.h"
 #include "pmu-yp4.h"
+#include "pcm.h"
+#include "pcm-internal.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -112,6 +114,53 @@ void yp4_dev_start_keys(void)
  * asked for it (the bring-up image checks in its own loop) */
 static long watch_stack[DEFAULT_STACK_SIZE / sizeof(long)];
 
+/* 441 frames = 10 cycles of 1 kHz at 44.1 kHz, -20 dBFS, both channels */
+static int16_t tone_buf[441 * 2];
+
+static void tone_more(const void **start, size_t *size)
+{
+    *start = tone_buf;
+    *size = sizeof tone_buf;
+}
+
+static void tone_play(int seconds)
+{
+    /* sin by a recurrence: no libm */
+    float c = 0.98986747f, s1 = 0.0f, s2 = -0.14199432f;   /* cos(w), sin(0), sin(-w) */
+    for (int i = 0; i < 441; i++) {
+        float s0 = 2.0f * c * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+        int16_t x = (int16_t)(s2 * 3277.0f);
+        tone_buf[2 * i] = tone_buf[2 * i + 1] = x;
+    }
+    /* the time to scan the buffer with the codec idle: code speed */
+    uint32_t t = sl6806_usec();
+    int peak = 0;
+    for (unsigned i = 0; i < ARRAYLEN(tone_buf); i++) {
+        int x = tone_buf[i] < 0 ? -tone_buf[i] : tone_buf[i];
+        if (x > peak)
+            peak = x;
+    }
+    dev_log("tone: peak %d; scanning %u samples took %lu us", peak,
+            (unsigned)ARRAYLEN(tone_buf), (unsigned long)(sl6806_usec() - t));
+    dev_log("tone: 1 kHz, -20 dBFS, %d s", seconds);
+    pcm_play_data(tone_more, NULL, tone_buf, sizeof tone_buf);
+    for (int i = 0; i < seconds; i++) {
+        sleep(HZ);
+        const struct yp4_pcm_stats *st = yp4_pcm_stats();
+        dev_log("tone: codec %s, status %08lx, %u irqs (%u without done), %u chunks,"
+                " %lu bytes, handler up to %lu us (mean %lu), PCM callback up to"
+                " %lu us, start up to %lu us",
+                st->ready ? "up" : "FAILED", (unsigned long)st->status, st->irqs,
+                st->no_done, st->chunks, st->bytes, st->handler_max,
+                st->irqs ? st->handler_total / st->irqs : 0, st->callback_max,
+                st->start_max);
+    }
+    pcm_play_stop();
+    dev_log("tone: stopped");
+}
+
 static void watch_thread(void)
 {
     char v[8];
@@ -127,6 +176,11 @@ static void watch_thread(void)
         dev_log("crash=reboot: rebooting through the bootloader");
         disable_irq();
         yp4_reboot();
+    }
+    /* audio=tone: 1 kHz at -20 dBFS through the PCM path for 5 s */
+    if (dev_config("audio", v, sizeof v) && !strcmp(v, "tone")) {
+        sleep(2 * HZ);
+        tone_play(5);
     }
     while (!yp4_dev_return_due())
         sleep(HZ / 5);

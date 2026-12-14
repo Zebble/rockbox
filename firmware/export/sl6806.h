@@ -56,6 +56,12 @@
 #define SL6806_CLK_SFC_SRC_PLL1 (3u << 4) /* PLL1: 192 MHz in ROM USB, 384
                                            after the stock bootloader */
 #define SL6806_CLK_SFC_DIV (0xfu << 8)
+/* Block in front of the flash window, set up by stock late in its init;
+ * LIKELY a 4 KiB read cache (docs/yp4/hardware.md, Flash cache) */
+#define SL6806_XCACHE_CTRL 0x30000800   /* = 1: written last before enabling */
+#define SL6806_XCACHE_CFG  0x30000804   /* bit 0 on, 28:20 size/8 - 1 */
+#define SL6806_XCACHE_SIZE 0x1ff00000u  /* 4 KiB */
+#define SL6806_XCACHE_ON   (1u << 0)
 #define SL6806_SFC_HZ      48000000     /* 64 MHz misreads (measured) */
 #define SL6806_SFC_ROM_DIV 2            /* the ROM init's: crystal / 2 = 12 MHz */
 

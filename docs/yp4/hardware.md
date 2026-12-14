@@ -407,7 +407,17 @@ section match the SL6801's; the data path does not.
 - MEASURED 2026-12-15: a 1 kHz tone at 44.1 kHz plays clean on the headphones (by ear), 101 transfers/s
   of 1764 bytes; the IRQ handler takes 0.18 ms.
 - Code speed from XIP flash: a loop over 882 samples took 5.7 ms (about 400 cycles per sample at
-  64 MHz) with the codec idle. The flash read cache (0x30000800) is likely off.
+  64 MHz) with the codec idle; 169 us once the flash cache is on (Flash cache, below).
+
+## Flash cache (clean-room analyst + measured, 2026-12-15)
+
+- The block at 0x30000800 is a read cache in front of the flash window. Stock's order (xip-facts Q2/Q9),
+  from SRAM, no waits: 0x30000804 clear bit 2, bits 28:20 = 0x1ff (4 KiB), clear bit 3; 0x30000800 clear
+  bit 1, then = 1; 0x30000804 clear bit 1, set bit 0. Reads back cfg 0x1ff00001, ctrl 1.
+- MEASURED (xip=bench, 10 x 2048 samples from flash): 162.5 ms off, 4.5 ms on, about 36x; about
+  14 cycles per sample at 64 MHz.
+- On at reset (crt0, after the quad setup); off again before returning to the ROM, whose flash writes
+  then run uncached. Writing the slot and running the new image afterwards works (measured).
 
 ## Panel (clean-room analyst fact sheet, 2026-12-14)
 - **MEASURED 2026-12-14 (arb yp4 lcd, ROM USB, payload/lcd.c): the panel

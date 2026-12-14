@@ -130,6 +130,7 @@ __attribute__((section(".icode.flash_rom")))
 void sl6806_flash_rom_state(void)
 {
     int old = disable_irq_save();
+    REG(SL6806_XCACHE_CFG) &= ~SL6806_XCACHE_ON;
     REG(SL6806_SFC_WINDOW) &= ~SL6806_SFC_WINDOW_ON;
     /* the source back with the clock on, then the divider */
     REG(SL6806_CLK_SFC) &= ~SL6806_CLK_SFC_SRC;
@@ -139,6 +140,29 @@ void sl6806_flash_rom_state(void)
     REG(SL6806_CLK_SFC) |= SL6806_CLK_SFC_ON;
     REG(SL6806_SFC_WINDOW) = SL6806_SFC_READ_SINGLE;
     REG(SL6806_SFC_WINDOW) = SL6806_SFC_READ_SINGLE | SL6806_SFC_WINDOW_ON;
+    __asm__ volatile ("dsb\n isb" ::: "memory");
+    restore_irq(old);
+}
+
+/* The block in front of the window, on in stock's order (bits 2 and 3 of
+ * the config clear, size 4 KiB, control = 1, then bit 1 clear and bit 0
+ * set) or off; stock writes it from SRAM, with no waits */
+__attribute__((section(".icode.flash_cache")))
+void sl6806_flash_cache(bool on)
+{
+    int old = disable_irq_save();
+    if (on) {
+        REG(SL6806_XCACHE_CFG) &= ~(1u << 2);
+        REG(SL6806_XCACHE_CFG) &= ~0x1ff00000u;
+        REG(SL6806_XCACHE_CFG) |= SL6806_XCACHE_SIZE;
+        REG(SL6806_XCACHE_CFG) &= ~(1u << 3);
+        REG(SL6806_XCACHE_CTRL) &= ~(1u << 1);
+        REG(SL6806_XCACHE_CTRL) = 1;
+        REG(SL6806_XCACHE_CFG) &= ~(1u << 1);
+        REG(SL6806_XCACHE_CFG) |= SL6806_XCACHE_ON;
+    } else {
+        REG(SL6806_XCACHE_CFG) &= ~SL6806_XCACHE_ON;
+    }
     __asm__ volatile ("dsb\n isb" ::: "memory");
     restore_irq(old);
 }

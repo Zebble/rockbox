@@ -86,7 +86,7 @@
 - [x] Flash speed (2026-12-14): quad 0xeb at 48 MHz, set at reset from SRAM (flash-sl6806.c);
       window reads ~6x the single-line 12 MHz rate
 - [ ] Flash at 64 MHz (stock's): misreads with SFC+0x24 = 0x30/0x40/0x50; try SFC+0x00 = 0x41
-- [ ] SRAM cache block at 0x30000800 (xip-facts Q9): stock enables it; untried (XIP code measured very slow, 2026-12-15)
+- [x] SRAM cache block at 0x30000800 (xip-facts Q9): a read cache, on at reset (2026-12-15)
 - [x] Boot without USB (2026-12-14): the stock bootloader starts Rockbox from the FIRM slot,
       on USB or battery; panics, faults and power_off reboot into it when no host started the run
 - [ ] Power-off: which PMU write turns the player off (power_off reboots for now)
@@ -97,7 +97,7 @@
 - [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
 - [x] Audio driver: 44.1 kHz to the headphones, clean 1 kHz tone (2026-12-15)
 - [ ] Audio: hardware volume (C+0x138 step size), other rates, jack detect / speaker, a music file
-- [ ] Code from flash is slow (~400 cycles per sample in a simple loop): flash cache first
+- [x] Flash read cache at 0x30000800: on at reset, 36x faster code from flash (2026-12-15)
 - [ ] USB, user timer, debug screens
 - [x] Rounded display corners measured (2026-12-14): radius ~60-64 px, no column offset
       (hardware.md, Panel)

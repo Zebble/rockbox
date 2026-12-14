@@ -11,6 +11,7 @@
 #include "pmu-yp4.h"
 #include "pcm.h"
 #include "pcm-internal.h"
+#include "flash-sl6806.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -114,6 +115,45 @@ void yp4_dev_start_keys(void)
  * asked for it (the bring-up image checks in its own loop) */
 static long watch_stack[DEFAULT_STACK_SIZE / sizeof(long)];
 
+/* A loop that runs from flash: sums and peaks over a RAM array */
+static int16_t bench_buf[2048];
+
+static int __attribute__((noinline)) bench_loop(void)
+{
+    int peak = 0, sum = 0;
+    for (unsigned i = 0; i < ARRAYLEN(bench_buf); i++) {
+        int x = bench_buf[i] < 0 ? -bench_buf[i] : bench_buf[i];
+        sum += x;
+        if (x > peak)
+            peak = x;
+    }
+    return peak + sum;
+}
+
+static volatile int bench_sink;
+
+static unsigned long bench_us(void)
+{
+    uint32_t t = sl6806_usec();
+    for (int i = 0; i < 10; i++)
+        bench_sink = bench_loop();
+    return sl6806_usec() - t;
+}
+
+static void xip_bench(void)
+{
+    for (unsigned i = 0; i < ARRAYLEN(bench_buf); i++)
+        bench_buf[i] = (int16_t)(i * 37);
+    sl6806_flash_cache(false);
+    unsigned long off = bench_us();
+    sl6806_flash_cache(true);
+    unsigned long on = bench_us();
+    dev_log("xip: 10 x %u samples from flash: %lu us with the block off, %lu us on"
+            " (cfg %08lx ctrl %08lx)", (unsigned)ARRAYLEN(bench_buf), off, on,
+            (unsigned long)*(volatile uint32_t *)SL6806_XCACHE_CFG,
+            (unsigned long)*(volatile uint32_t *)SL6806_XCACHE_CTRL);
+}
+
 /* 441 frames = 10 cycles of 1 kHz at 44.1 kHz, -20 dBFS, both channels */
 static int16_t tone_buf[441 * 2];
 
@@ -177,6 +217,11 @@ static void watch_thread(void)
         disable_irq();
         yp4_reboot();
     }
+    /* xip=bench: code from flash, with the block in front of the window
+     * off and then on */
+    if (dev_config("xip", v, sizeof v) && !strcmp(v, "bench"))
+        xip_bench();
+
     /* audio=tone: 1 kHz at -20 dBFS through the PCM path for 5 s */
     if (dev_config("audio", v, sizeof v) && !strcmp(v, "tone")) {
         sleep(2 * HZ);

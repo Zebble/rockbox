@@ -452,7 +452,13 @@ section match the SL6801's; the data path does not.
   0x01100000 is right; PSMP walks, bt_addr (6 bytes) and freq_drift (2) found and programmed;
   HCI_Reset, Read_Local_Version (HCI 6, rev 0x270f, LMP 6), Read_BD_ADDR (set) and Read_Buffer_Size
   (ACL 1021 x 9, SCO 255 x 4) answer with status 0; NVIC line 56 idle beforehand and works as the
-  scheduler line. Not yet checked: that it transmits (a peer's inquiry or page).
+  scheduler line.
+- On air (measured 2026-12-15, dev-yp4.c `bt=scan`: inquiry + page scan as "yp4-rockbox-test", accepting
+  connections, PC BlueZ adapter at desk range): the PC's scan finds the name; `bluetoothctl connect`
+  pages it, Connection_Complete status 0, Max_Slots_Change, then the PC's first L2CAP signalling
+  (Information Request, Connection Request for SDP) arrives as ACL data; with no host to answer, the
+  PC disconnects (reason 0x13). The ROM calls a command-interface hook slot (id 0x80, from ROM
+  0x1c365) once per session, around the disconnect; the shared driver only logs it (not understood).
 - Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
   in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
   CPU ceiling 192 MHz at 1080 mV. (analyst)

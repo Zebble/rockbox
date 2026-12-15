@@ -63,8 +63,10 @@
       (YP3 objects byte-identical), bt-target.h per chip, IRQ 26 + line 56 trampolines. HCI answers
 - [x] Radio: shared bt-rf, three SL6806 values (2026-12-15); calibration 4.8 s; PSMP read (the flash
       window was 1 MiB: SFC+0x24 now 0x50)
-- [ ] Radio on air: inquiry/page from a PC adapter (arb bt-peer), then compare link quality with the
-      stock I/Q choice (bt-rf-diff Q4) and TX power index (YP3 0x12 vs stock 0x18)
+- [x] Radio on air (2026-12-15): found by a PC's inquiry, paged, ACL link up, L2CAP data received
+- [ ] Link quality: compare the stock I/Q choice (bt-rf-diff Q4) and TX power index (YP3 0x12 vs
+      stock 0x18) once A2DP streams (arb bt pcsink / range runs)
+- [ ] ROM call to the command-interface hook (id 0x80, ROM 0x1c365): what it expects
 - [ ] Host stack (HAVE_BLUETOOTH): memory budget on 1 MiB, then pairing and A2DP/SBC
 - [ ] Unmatched on the SL6806: the FEC-refusal and slave encryption-pause link patches (handlers
       not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)

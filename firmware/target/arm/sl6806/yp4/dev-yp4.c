@@ -371,6 +371,11 @@ static void watch_thread(void)
         sleep(2 * HZ);
         yp4_bt_dev_version();
     }
+    if (dev_config("bt", v, sizeof v) && !strcmp(v, "scan")) {
+        extern void yp4_bt_dev_scan(unsigned seconds);
+        sleep(2 * HZ);
+        yp4_bt_dev_scan(60);
+    }
 #endif
 
     /* xmem=probe: the Bluetooth exchange memory's size */

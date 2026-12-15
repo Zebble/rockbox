@@ -73,6 +73,8 @@ void sl6806_bt_sched_irq(void)
 #ifdef YP4_DEV
 /* bt=version: open the controller, send HCI commands, log the events */
 static volatile unsigned events;
+static uint8_t conn_req_addr[6];        /* peer of a Connection Request */
+static volatile bool conn_req;
 
 static void log_packet(const void *pkt, size_t len)
 {
@@ -84,6 +86,26 @@ static void log_packet(const void *pkt, size_t len)
             zero &= !p[i];
         dev_log("bt rx Read_BD_ADDR: status %u, address %s", p[6],
                 zero ? "zero" : "set");
+        events++;
+        return;
+    }
+    if (len >= 9 && p[0] == 0x04 && p[1] == 0x04 && !conn_req) {
+        memcpy(conn_req_addr, p + 3, sizeof conn_req_addr);
+        conn_req = true;
+    }
+    if (len >= 4 && p[0] == 0x04 && (p[1] == 0x03 || p[1] == 0x05)) {
+        /* Connection / Disconnection Complete: status, and reason */
+        if (p[1] == 0x05)
+            dev_log("bt rx Disconnection_Complete: status %02x, reason %02x",
+                    p[3], p[len - 1]);
+        else
+            dev_log("bt rx Connection_Complete: status %02x", p[3]);
+        events++;
+        return;
+    }
+    if (len >= 2 && p[0] == 0x04 && p[1] != 0x0e) {
+        /* other events can carry a peer's address: code and length only */
+        dev_log("bt rx event %02x, %u bytes", p[1], (unsigned)len);
         events++;
         return;
     }
@@ -142,5 +164,41 @@ void yp4_bt_dev_version(void)
     send_cmd("Read_Buffer_Size", bufsize, sizeof bufsize);
     bt_drv_close();
     dev_log("bt: closed, %u events", events);
+}
+
+/* bt=scan: discoverable and connectable as "yp4-rockbox-test" for
+ * `seconds`, logging events; the radio's first test on air */
+void yp4_bt_dev_scan(unsigned seconds)
+{
+    if (!bt_drv_open(log_packet)) {
+        dev_log("bt: open failed");
+        return;
+    }
+    static const uint8_t reset[] = { 0x01, 0x03, 0x0c, 0x00 };
+    static uint8_t name[4 + 248] = { 0x01, 0x13, 0x0c, 248 };
+    static const uint8_t cod[] = { 0x01, 0x24, 0x0c, 0x03, 0x14, 0x04, 0x24 };
+    static const uint8_t scan[] = { 0x01, 0x1a, 0x0c, 0x01, 0x03 };
+    strcpy((char *)name + 4, "yp4-rockbox-test");
+    send_cmd("HCI_Reset", reset, sizeof reset);
+    send_cmd("Write_Local_Name", name, sizeof name);
+    send_cmd("Write_Class_Of_Device", cod, sizeof cod);
+    send_cmd("Write_Scan_Enable inquiry+page", scan, sizeof scan);
+    dev_log("bt: discoverable for %u s", seconds);
+    unsigned before = events;
+    long end = current_tick + (long)seconds * HZ;    /* sleep(1) is >= 1 tick */
+    while (TIME_BEFORE(current_tick, end)) {
+        if (conn_req) {
+            /* accept, staying peripheral (role 1); address not logged */
+            uint8_t acc[4 + 7] = { 0x01, 0x09, 0x04, 7 };
+            memcpy(acc + 4, conn_req_addr, 6);
+            acc[10] = 0x01;
+            conn_req = false;
+            send_cmd("Accept_Connection_Request", acc, sizeof acc);
+        }
+        sleep(1);
+    }
+    dev_log("bt: %u events while discoverable", events - before);
+    bt_drv_close();
+    dev_log("bt: closed");
 }
 #endif

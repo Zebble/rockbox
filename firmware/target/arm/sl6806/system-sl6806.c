@@ -4,6 +4,7 @@
  * the flash controller's (flash-sl6806.c). */
 #include "config.h"
 #include "system.h"
+#include "wdt-sl6806.h"
 #include "tick.h"
 #include "cpu.h"
 #ifndef BOOTLOADER
@@ -188,6 +189,7 @@ static void __attribute__((noreturn, naked)) exit_to_rom_thread(uint32_t sp __at
 void sl6806_return_to_rom(void)
 {
     disable_irq();
+    sl6806_wdt_stop();   /* the ROM has no handler for its IRQ */
     REG(SL6806_SYST_CSR) = 0;
     /* A tick that came due with interrupts off (a panic's wait) would fire
      * through the ROM's table once its loop turns them on */
@@ -252,6 +254,7 @@ void system_reboot(void)
         sl6806_return_to_rom();
 #endif
     disable_irq();
+    sl6806_wdt_stop();
     yp4_reboot();
 }
 
@@ -287,6 +290,7 @@ static void panic_show_log(void)
 
 void system_exception_wait(void)
 {
+    sl6806_wdt_stop();   /* keep the panic on screen */
 #ifdef YP4_DEV
 #ifndef BOOTLOADER
     if (!yp4_dev_from_host())

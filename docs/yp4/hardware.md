@@ -719,11 +719,14 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
 - Watchdog, MEASURED 2026-12-15 (dev-yp4.c wdt=measureN[f|a|e|r], config 0x2004 with IRQ 0
   masked, so it only pends): AON+0x84 = 0x8000 (32768: LIKELY the 32.768 kHz slow clock),
   +0x88 = 0, CAL = 0x00800000. Once expired it stays expired, through stop, feed, enable off/on,
-  feed while running and even the reset pin; a 1 to +0x04 clears it. Times to pending with that
-  clear between codes: code 0 99 us, 2 0.66 s, 4 1.98 s, 6/7/8 nothing within 2 s; the odd codes
-  (1, 3, 5) pended at once (the clear not taking every other time? not understood). A run of
-  codes 0-15 with 20 s each and interrupts off ended dark, in a USB mode our tools can't talk to
-  (LIKELY a chip reset into the bootloader's mode): which code or step did it is unknown.
+  feed while running and even the reset pin; a 1 to +0x04 clears it, but only after ~10 ms (a few
+  slow-clock cycles): armed at once, the old expiry stays (the earlier "odd codes pend at once").
+  Times to pending (wdt=time, interrupts on): code 0 19 ms, 1 0.34 s, 2 0.66 s, 3 1.32 s,
+  4 1.98 s, 5 2.64 s, 6 5.28 s, 7 10.5 s, 8 21.1 s, 9 nothing within 30 s. Fed every tick
+  (0x28000001 to +0x10) it never pends. Config 0x2004 stays expired, no second stage or reset
+  in 15 s. Config 0x2001 resets the chip on expiry: the stock bootloader then starts the FIRM
+  slot (Rockbox), and the expiry is gone at the next boot. (The earlier dark ending of a 20 s
+  per code, interrupts-off run is LIKELY that reset with an older FIRM.)
 - Gate 0x22 and 0x40000024 bit 1 (written by FIRM before its first high
   fetch) changed the wrong values read at 0xc20000 but did not fix them.
 - MEASURED: our own set-up from ROM USB state (divider 16, 0x30000204 bit 8,

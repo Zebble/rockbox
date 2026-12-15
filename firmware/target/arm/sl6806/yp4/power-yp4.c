@@ -4,6 +4,7 @@
 #include "config.h"
 #include "power.h"
 #include "system.h"
+#include "wdt-sl6806.h"
 #include "powermgmt.h"
 #include "pmu-yp4.h"
 #include "button.h"
@@ -229,6 +230,9 @@ void power_init(void)
 {
     log_power_reasons();
     charger_init();
+#ifndef BOOTLOADER
+    sl6806_wdt_start();
+#endif
 #if defined(YP4_DEV) && !defined(BOOTLOADER)
     /* the first target hook after kernel_init() that may start a thread */
     yp4_dev_start_watch();
@@ -305,6 +309,7 @@ void power_off(void)
             udelay(50000);
     }
     disable_irq();
+    sl6806_wdt_stop();
     pmu_update(0x24, 3u, 0);
     pmu_update(0x21, 0, 3u);
     udelay(1000000);

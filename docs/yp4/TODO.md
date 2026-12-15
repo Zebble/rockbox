@@ -47,7 +47,8 @@
 - [ ] LCD: wait for the DMA on its IRQ (now polled), backlight PWM
 - [x] Software return to ROM USB (2026-12-14): drop SOFTCONN, ROM context, loop on the ROM probe 0x3cbec.
       3/3 returns, ~2 s. Strap-pad drive does NOT work (ROM re-muxes pad 1.9)
-- [ ] Return on a hang: a watchdog that resets into ... (a chip reset boots flash: needs a FIRM stub or PMU path)
+- [ ] Return on a hang: the watchdog resets into Rockbox, not the host (a chip reset boots flash:
+      needs a FIRM stub or PMU path); a watchdog reset leaves no expiry to see at the next boot
 - [ ] Main (apps) build from SRAM: fits? (1 MiB SRAM, no XIP setup yet)
 - [ ] Keys: ladder ADC (channels 0, 2, 3, 9) and M on pad 1.9
 - [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback
@@ -127,9 +128,10 @@
       turns the charger off at boot, then on, at both currents
 - [x] Long centre press: no release event after 0.94 s; the level (0x2A bit 1) ends it, and
       power_off() is safe from the tick (the hang + "Incorrect CPU mode" panic, 2026-12-15)
-- [ ] Watchdog: the odd codes pend at once after the +0x04 clear; time codes 5-15 with interrupts
-      on (the 20 s, interrupts-off run reset the chip); then arm it fed from the tick, config 0x2001
-      for release, IRQ 0 (0x2004) returning to the host in dev runs
+- [x] Watchdog (2026-12-15, wdt-sl6806.c): code 6 (5.28 s), config 0x2001, fed from the tick,
+      stopped before power-off, reboot, return to ROM and the panic wait. hang=irqoff resets
+      into Rockbox through the stock bootloader. IRQ mode is no use: a hang with interrupts off
+      never takes it, so a dev run on a hang ends as "no return" with the player in Rockbox
 - [x] `make zip` builds: the codecs that don't fit are out of the YP4's list (codecs/SOURCES)
 - [x] AAC (LC) runs from flash (XIP, flash 0x100000-0x1bb000; arb writes the area with the core):
       stereo 256k and mono 64k play in real time, PCM ring 75-88% full (2026-12-15)

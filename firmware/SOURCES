@@ -2099,6 +2099,7 @@ target/arm/sl6806/crt0-sl6806.S
 target/arm/sl6806/vectors-sl6806.S
 target/arm/sl6806/system-sl6806.c
 target/arm/sl6806/codec-sl6806.c
+target/arm/sl6806/wdt-sl6806.c
 #ifndef BOOTLOADER
 target/arm/sl6806/flash-sl6806.c
 #endif

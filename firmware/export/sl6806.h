@@ -148,10 +148,10 @@
 
 /* Watchdog (system-facts Q1): start = RUN 0, ENABLE |= 1, CONFIG, RUN =
  * code << 4 | 1, CAL if non-zero; stop = RUN 0; feed = FEED_KEY to FEED.
- * Config 0x2001 resets the chip on expiry, 0x2004 raises IRQ 0 only
- * (LIKELY). CAL = (AON+0x84 << 8 & 0x1ffff00) | (AON+0x88 & 0xff) */
+ * Config 0x2001 resets the chip on expiry, 0x2004 pends IRQ 0 only
+ * (MEASURED). CAL = (AON+0x84 << 8 & 0x1ffff00) | (AON+0x88 & 0xff) */
 #define SL6806_WDT_ENABLE  0x40083000
-#define SL6806_WDT_ACK     0x40083004   /* 1: LIKELY clears the expiry */
+#define SL6806_WDT_ACK     0x40083004   /* 1: clears the expiry, ~10 ms */
 #define SL6806_WDT_FEED    0x40083010
 #define SL6806_WDT_CONFIG  0x40083014
 #define SL6806_WDT_RUN     0x40083018

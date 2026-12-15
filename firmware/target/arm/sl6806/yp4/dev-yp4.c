@@ -407,6 +407,14 @@ static void watch_thread(void)
         disable_irq();
         yp4_reboot();
     }
+    /* hang=irqoff: interrupts off and spin, for the watchdog's reset */
+    if (dev_config("hang", v, sizeof v) && !strcmp(v, "irqoff")) {
+        sleep(2 * HZ);
+        dev_log("hang=irqoff: interrupts off, spinning");
+        disable_irq();
+        for (;;)
+            ;
+    }
     /* wdt=measureN[f|a]: arm the watchdog IRQ-only (its IRQ masked, so it
      * only pends), unfed, and time it to the pending bit for codes 0..N,
      * at most 2 s each; each step logged first. Between codes the expiry
@@ -464,6 +472,91 @@ static void watch_thread(void)
         }
         dev_log("wdt: done");
     }
+    /* wdt=timeA-B: time codes A..B with interrupts on (polling between
+     * sleeps, at most 30 s each), config 0x2004 with its IRQ masked so it
+     * only pends. Before each: stop, a 1 to +0x04, 10 ms for the slow
+     * clock, clear the NVIC pending bit, check it stays clear */
+    if (dev_config("wdt", v, sizeof v) && !strncmp(v, "time", 4)) {
+        unsigned first = atoi(v + 4), last = first;
+        char *dash = strchr(v + 4, '-');
+        if (dash)
+            last = atoi(dash + 1);
+        uint32_t cal = (REG(SL6806_AON_84) << 8 & 0x1ffff00u) |
+                       (REG(SL6806_AON_88) & 0xffu);
+        sleep(HZ);
+        REG(SL6806_NVIC_ICER0) = 1u << SL6806_WDT_IRQ;
+        for (unsigned code = first; code <= last; code++) {
+            REG(SL6806_WDT_RUN) = 0;
+            REG(SL6806_WDT_ACK) = 1;
+            sleep(HZ / 100 + 1);
+            REG(SL6806_NVIC_ICPR0) = 1u << SL6806_WDT_IRQ;
+            sleep(HZ / 100 + 1);
+            int pend = !!(REG(SL6806_NVIC_ISPR0) & 1u << SL6806_WDT_IRQ);
+            REG(SL6806_WDT_ENABLE) |= 1;
+            REG(SL6806_WDT_CONFIG) = SL6806_WDT_IRQ_ONLY;
+            REG(SL6806_WDT_RUN) = code << 4 | 1;
+            if (cal)
+                REG(SL6806_WDT_CAL) = cal;
+            uint32_t t0 = sl6806_usec(), t = 0;
+            bool fired = false;
+            while ((t = sl6806_usec() - t0) < 30000000u) {
+                if (REG(SL6806_NVIC_ISPR0) & 1u << SL6806_WDT_IRQ) {
+                    fired = true;
+                    break;
+                }
+                sleep(1);
+            }
+            REG(SL6806_WDT_RUN) = 0;
+            dev_log("wdt: code %u: pending before %d, %s after %lu ms", code,
+                    pend, fired ? "pending" : "nothing", (unsigned long)t / 1000);
+        }
+        REG(SL6806_WDT_ACK) = 1;
+        REG(SL6806_NVIC_ICPR0) = 1u << SL6806_WDT_IRQ;
+        dev_log("wdt: done");
+    }
+
+    /* wdt=feed: code 2 (0.66 s), IRQ-only and masked: fed every 10 ms
+     * for 3 s (it must not pend), then unfed (time to pending), then left
+     * expired 15 s with interrupts on (a second stage would reset) */
+    if (dev_config("wdt", v, sizeof v) && !strcmp(v, "feed")) {
+        uint32_t cal = (REG(SL6806_AON_84) << 8 & 0x1ffff00u) |
+                       (REG(SL6806_AON_88) & 0xffu);
+        sleep(HZ);
+        REG(SL6806_NVIC_ICER0) = 1u << SL6806_WDT_IRQ;
+        REG(SL6806_WDT_RUN) = 0;
+        REG(SL6806_WDT_ACK) = 1;
+        sleep(HZ / 100 + 1);
+        REG(SL6806_NVIC_ICPR0) = 1u << SL6806_WDT_IRQ;
+        REG(SL6806_WDT_ENABLE) |= 1;
+        REG(SL6806_WDT_CONFIG) = SL6806_WDT_IRQ_ONLY;
+        REG(SL6806_WDT_RUN) = 2u << 4 | 1;
+        if (cal)
+            REG(SL6806_WDT_CAL) = cal;
+        uint32_t t0 = sl6806_usec();
+        int pended = 0;
+        while (sl6806_usec() - t0 < 3000000u) {
+            REG(SL6806_WDT_FEED) = SL6806_WDT_FEED_KEY;
+            if (REG(SL6806_NVIC_ISPR0) & 1u << SL6806_WDT_IRQ)
+                pended++;
+            sleep(1);
+        }
+        dev_log("wdt: fed 3 s every tick: pending seen %d times", pended);
+        t0 = sl6806_usec();
+        uint32_t t = 0;
+        while (!(REG(SL6806_NVIC_ISPR0) & 1u << SL6806_WDT_IRQ) &&
+               (t = sl6806_usec() - t0) < 5000000u)
+            sleep(1);
+        dev_log("wdt: unfed: pending after %lu ms; now 15 s expired, "
+                "interrupts on", (unsigned long)t / 1000);
+        sleep(15 * HZ);
+        dev_log("wdt: no reset after 15 s expired");
+        REG(SL6806_WDT_RUN) = 0;
+        REG(SL6806_WDT_ACK) = 1;
+        sleep(HZ / 100 + 1);
+        REG(SL6806_NVIC_ICPR0) = 1u << SL6806_WDT_IRQ;
+        dev_log("wdt: done");
+    }
+
     /* pcm=SECONDS: the PCM driver's counters every 2 s for that long */
     if (dev_config("pcm", v, sizeof v))
         for (int t = 0; t < atoi(v); t += 2) {

@@ -369,7 +369,7 @@ static struct
    there looking stupid and comatose until the user does something */
 static bool codec_skip_pending = false;
 static int  codec_skip_status;
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
 /* Codec starts that failed in a row. A failure is an auto skip, and under
  * repeat one that comes back to the same track (under repeat all, around
  * a playlist where nothing plays): the load was retried in a tight loop */
@@ -831,7 +831,7 @@ static void track_list_clear(unsigned int action)
         struct track_buf_info *tbip = track_buf_info_get(hid);
         if (!tbip)
         {
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
             /* The links to the rest went with it. A list kept here hangs
              * every later play (the load finish finds no last track):
              * forget it, and remake the buffer at the next fill, which
@@ -1442,9 +1442,22 @@ static void audio_reset_buffer(void)
     if (audiobuf_handle > 0)
         audio_reset_buffer_noalloc(core_get_data(audiobuf_handle));
     else
+    {
+#ifdef HAVE_DEVLOG
+        /* who holds the heap */
+        dev_log("audio buffer: none, available %lu allocatable %lu",
+                (unsigned long)core_available(),
+                (unsigned long)core_allocatable());
+        for (int i = 0; i < core_get_num_blocks(); i++) {
+            char b[64];
+            if (core_print_block_at(i, b, sizeof b))
+                dev_log("  %s", b);
+        }
+#endif
     /* someone is abusing core_alloc_maximum(). Fix this evil guy instead of
      * trying to handle OOM without hope */
         panicf("%s(): OOM!\n", __func__);
+    }
 }
 
 /* Set the buffer margin to begin rebuffering when 'seconds' from empty */
@@ -1592,7 +1605,7 @@ static void audio_handle_track_load_status(int trackstat)
             break;
 
     case LOAD_TRACK_ERR_START_CODEC:
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
         /* Stop once every track the auto skips reach has failed, plus one
          * retry (a load can fail while a skin parse holds the arena) */
         if (trackstat == LOAD_TRACK_ERR_START_CODEC &&
@@ -2226,7 +2239,7 @@ static bool audio_start_codec(bool auto_skip)
     }
 
     buf_pin_handle(info.id3_hid, false);
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
     codec_start_failures = 0;
 #endif
     return true;
@@ -2561,7 +2574,7 @@ static int audio_load_track(void)
             playlist_next(0);
     }
 
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
     /* The last entry did not open either (deleted, a bad path): end here
      * as at the playlist's end. Its id3 handle would never finish, as the
      * buffering thread cannot open the file either, and playback would sit
@@ -2893,7 +2906,7 @@ static int audio_fill_file_buffer(void)
 #endif
         )
     {
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
         /* Tracks still loaded: a remake here closes their handles under
          * the track list and the codec. A sink switch changes the rate,
          * and with it the size of a rate-sized PCM ring, without asking
@@ -4118,7 +4131,7 @@ void audio_playback_handler(struct queue_event *ev)
         case Q_AUDIO_SKIP:
             LOGFQUEUE("playback < Q_AUDIO_SKIP");
             audio_on_skip();
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
             if (play_status == PLAY_STOPPED)
                 return; /* just zeroed skip_offset (audio_thread.c) */
 #endif
@@ -4127,7 +4140,7 @@ void audio_playback_handler(struct queue_event *ev)
         case Q_AUDIO_DIR_SKIP:
             LOGFQUEUE("playback < Q_AUDIO_DIR_SKIP");
             audio_on_dir_skip(ev->data);
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
             if (play_status == PLAY_STOPPED)
                 return;
 #endif

@@ -279,7 +279,36 @@ MENUITEM_FUNCTION(bt_disconnect_item, 0, ID2P(LANG_BLUETOOTH_DISCONNECT),
                   disconnect, needs_device, Icon_NOICON);
 MENUITEM_SETTING(bt_autoconnect_item, &global_settings.bt_autoconnect, NULL);
 
-MAKE_MENU(bluetooth_menu, ID2P(LANG_BLUETOOTH), NULL, Icon_Menu_setting,
+/* What the items' callbacks and texts show: rebuilt when it changes */
+static int menu_state(void)
+{
+    struct bt_device dev;
+    return bt_status() | bt_connected_device(&dev) << 8 |
+           (bt_battery() >= 0) << 9;
+}
+
+/* The headset connects, drops or reports its battery behind the menu:
+ * checked at each idle tick (ACTION_NONE, about once a second) */
+static int bluetooth_menu_callback(int action, const struct menu_item_ex *item,
+                                   struct gui_synclist *list)
+{
+    static int shown = -1;
+    (void)item;
+    (void)list;
+    if (action == ACTION_ENTER_MENUITEM) {
+        shown = menu_state();
+    } else if (action == ACTION_NONE) {
+        int now = menu_state();
+        if (now != shown) {
+            shown = now;
+            return ACTION_REQUEST_MENUITEM;
+        }
+    }
+    return action;
+}
+
+MAKE_MENU(bluetooth_menu, ID2P(LANG_BLUETOOTH), bluetooth_menu_callback,
+          Icon_Menu_setting,
           &bt_power_item, &bt_status_item, &bt_device_item, &bt_battery_item,
           &bt_scan_item,
           &bt_paired_item, &bt_disconnect_item, &bt_autoconnect_item);

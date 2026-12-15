@@ -1216,6 +1216,11 @@ Lyre prototype 1 */
 #elif (CONFIG_CPU == SL6801) && \
       ((!defined(PLUGIN) && !defined(CODEC)) || defined(CODEC_XIP))
 # define USE_IRAM
+
+/* SL6806: XIP codecs only, whose IRAM sections go to the arena (the core
+ * places its hot code itself, app.lds) */
+#elif (CONFIG_CPU == SL6806) && defined(CODEC_XIP)
+# define USE_IRAM
 #endif
 
 #endif /* (CONFIG_PLATFORM & PLATFORM_NATIVE) */

@@ -222,7 +222,7 @@ $(CODECDIR)/aac_bsf.codec : $(CODECDIR)/libfaad.a
 
 $(CODECS): $(CODEC_LIBS) # this must be last in codec dependency list
 
-ifeq ($(MODELNAME),yp3)
+ifneq ($(filter yp3 yp4,$(MODELNAME)),)
 ifneq ($(APP_TYPE),sdl-sim)     # the simulator has no codec flash
 include $(FIRMDIR)/target/arm/sl6801/xip-codecs/xip-codecs.make
 endif

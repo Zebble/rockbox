@@ -75,7 +75,8 @@
 - [ ] Intermittent: one fresh pairing stalled 30 s (0x22 LMP response timeout, then the controller
       refused Disconnect 0x0c and was restarted). Catch it again with bttrace=1
 - [ ] Intermittent: AVRCP refused once (L2CAP 4); HFP "rfcomm: no credits, 6 bytes dropped"
-- [ ] The Bluetooth menu by keys; music, not the tone
+- [x] The Bluetooth menu by keys (menulog=1): power on, the headset connects, Resume Playback
+      streams to it; the menu rebuilds on connect; playback after Bluetooth no longer OOMs
 - [ ] Unmatched on the SL6806: the FEC-refusal and slave encryption-pause link patches (handlers
       not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)
 - [ ] Tidy-up: move the shared bt-* files out of sl6801/yp3 and drop the yp3 names
@@ -111,11 +112,12 @@
 - [x] Boot without USB (2026-12-14): the stock bootloader starts Rockbox from the FIRM slot,
       on USB or battery; panics, faults and power_off reboot into it when no host started the run
 - [ ] Power-off: which PMU write turns the player off (power_off reboots for now)
-- [ ] `make zip` stops at the codecs that overflow the arena; until they fit, in build/yp4:
-      `../../tools/buildzip.pl --app= -m '"yp4"' -i '"254"' -o $PWD/rockbox.zip -r ../.. \
-      --rbdir=/.rockbox -f 2 -DYP4_SL6806 rockbox.yp4` (-f 2: with fonts). Unzipped to the
-      card's root it gives the default 18 px font (checked 2026-12-14).
-- [ ] 12 codecs bigger than the 128 KiB arena (aac, wma, wmapro, vgm, nsf, sgc, hes, mpc, asap, cook, raac, aac_bsf)
+- [x] `make zip` builds: the codecs that don't fit are out of the YP4's list (codecs/SOURCES)
+- [x] AAC (LC) runs from flash (XIP, flash 0x100000-0x1bb000; arb writes the area with the core):
+      stereo 256k and mono 64k play in real time, PCM ring 75-88% full (2026-12-15)
+- [ ] Codecs still out (bigger than the arena, no XIP slot yet): wma, wmapro, mpc, asap, cook,
+      raac, aac_bsf, vgm, nsf, sgc, hes. HE-AAC SBR (CODEC_AAC_SBR_DEC) needs the YP3's lent
+      playback memory (HAVE_CODEC_EXTRA_BUFFER, the two-ring carving) or a bigger arena
 - [x] Audio driver: 44.1 kHz to the headphones, clean 1 kHz tone (2026-12-15)
 - [x] Music from the card plays clean (24-bit FLAC, 2026-12-15)
 - [ ] Audio: hardware volume (C+0x138 step size), other rates (48 kHz family), jack detect / speaker

@@ -62,7 +62,7 @@ static int getsonglength(int fd, struct mp3entry *entry)
     if(-1 == lseek(fd, entry->id3v2len, SEEK_SET))
         return 0;
 
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
     /* The frame search scans up to 1 MiB a byte at a time, from uncached
      * XIP here: a WMA file named .mp3 took 23 s to fail (a folder skip
      * stalled, then playback stopped). Containers that never hold a raw

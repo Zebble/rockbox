@@ -1,6 +1,38 @@
 /* decoders */
 
-#ifdef HAVE_XIP_CODECS
+#if defined(HAVE_XIP_CODECS) && defined(YP4_SL6806)
+/* YP4: what fits the 128 KiB arena; aac runs from flash (xip-codecs.make).
+ * Not yet (bigger than the arena, no flash slot): cook, raac, mpc, wma,
+ * asap, wmapro, hes, nsf, sgc, vgm, aac_bsf */
+opus.c
+vorbis.c
+mpa.c
+flac.c
+ape.c
+wav.c
+a52.c
+wavpack.c
+alac.c
+a52_rm.c
+atrac3_rm.c
+atrac3_oma.c
+spc.c
+mod.c
+shorten.c
+aiff.c
+speex.c
+adx.c
+smaf.c
+au.c
+vox.c
+wav64.c
+tta.c
+ay.c
+gbs.c
+#ifdef WARBLE
+aac.c
+#endif
+#elif defined(HAVE_XIP_CODECS)
 /* Codecs whose image + bss fit the shared 124 KiB module arena; the others
  * need their static buffers trimmed first. aac, mpa, wma,
  * vorbis and opus run from flash (xip-codecs.make). */

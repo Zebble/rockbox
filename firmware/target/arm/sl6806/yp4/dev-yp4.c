@@ -498,7 +498,8 @@ void yp4_dev_start_watch(void)
 {
     create_thread(watch_thread, watch_stack, sizeof watch_stack, 0,
                   "dev return" IF_PRIO(, PRIORITY_REALTIME) IF_COP(, CPU));
-    yp4_dev_start_keys();
+    /* No key script here: the full build's dev shell starts it
+     * (apps/dev_shell.c), the bootloader calls yp4_dev_start_keys() */
 }
 #endif
 

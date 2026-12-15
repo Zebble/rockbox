@@ -159,6 +159,9 @@
 /* Long-lived pinned blocks (Bluetooth's) go to the heap's top, so they do
  * not split it when a short-lived block below is freed (core_alloc_top.h) */
 #define HAVE_CORE_ALLOC_TOP
+/* Fixes to shared code found on the SmartLink players of this port (the
+ * YP3 first): playback, codecs, metadata. Kept off upstream's targets */
+#define SL_PORT_FIXES
 #ifndef SIMULATOR
 /* The codec's audio PLL runs only while the built-in output is the sink
  * (or capture runs): pcm_sink_power() in pcm-yp3.c */

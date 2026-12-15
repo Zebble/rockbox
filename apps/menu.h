@@ -109,6 +109,10 @@ struct menu_item_ex {
     };
 };
 
+/* A menu's own callback, called with each action while the menu is
+ * shown, may return ACTION_REQUEST_MENUITEM: the menu asks its items again
+ * which of them to show and redraws (items hidden by their callbacks that
+ * depend on state changing behind the menu); the action is dropped */
 typedef int (*menu_callback_type)(int action,
                                   const struct menu_item_ex *this_item,
                                   struct gui_synclist *this_list);

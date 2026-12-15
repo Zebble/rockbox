@@ -477,7 +477,7 @@ enum codec_status codec_run(void)
             page_granule = ogg_page_granulepos(&og);
             granule_pos = page_granule;
 
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
             /* After the seek past the tag pages (or any seek) the first
              * packetout reports the gap; stopping there left the page's
              * packets in the stream body and the next page was added on

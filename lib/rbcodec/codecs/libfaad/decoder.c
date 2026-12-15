@@ -156,7 +156,7 @@ NeAACDecHandle NEAACDECAPI NeAACDecOpen(void)
 
     memset(hDecoder     , 0, sizeof(NeAACDecStruct));
     memset(s_fb_intermed, 0, sizeof(s_fb_intermed));
-#ifdef YP3_SL6801
+#ifdef SL_PORT_FIXES
     random_reset();
 #endif
 #ifdef SSR_DEC

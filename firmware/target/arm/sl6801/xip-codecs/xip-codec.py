@@ -4,20 +4,24 @@
     xip-codec.py split OBJCOPY CODEC.elf OUT.flash
     xip-codec.py pack OUT.flash CODEC.flash...
 
+The area: environment XIP_AREA="OFFSET SIZE" (flash offsets), else the YP3's.
+
 split: OUT.flash is the codec's image for its flash slot (the header's CPU
 address minus the XIP alias 0xC00000).
 pack: the codec flash area image, erased bytes between the codecs, ending in
 the directory the loader finds them by (struct codec_xip_dir, named after
 each CODEC.flash); write it at the offset printed.
 """
-import struct, subprocess, sys, tempfile
+import os, struct, subprocess, sys, tempfile
 from pathlib import Path
 
 XIP_ALIAS = 0xC00000
 XIP_MAGIC = 0x52435850          # CODEC_XIP_MAGIC
 HEADER = struct.Struct("<IHHIII IIII IIII")  # struct codec_xip_header
-AREA = 0x0E0000                 # XIP_CODEC_AREA_START - XIP_ALIAS (yp3.h)
-AREA_SIZE = 0x70000             # XIP_CODEC_AREA_SIZE (yp3.h)
+# XIP_CODEC_AREA_START - XIP_ALIAS and XIP_CODEC_AREA_SIZE: the YP3's
+# (yp3.h) unless XIP_AREA="OFFSET SIZE" (xip-codecs.make, per model)
+AREA, AREA_SIZE = (int(v, 0) for v in
+                   os.environ.get("XIP_AREA", "0x0E0000 0x70000").split())
 DIR_MAGIC = 0x44435850          # CODEC_XIP_DIR_MAGIC (codecs.h)
 DIR_SIZE = 0x100                # CODEC_XIP_DIR_SIZE
 DIR_HEAD = struct.Struct("<II")

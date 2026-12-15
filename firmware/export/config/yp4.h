@@ -30,6 +30,9 @@
 /* Long-lived pinned blocks (Bluetooth's) go to the heap's top, so they do
  * not split it when a short-lived block below is freed (core_alloc_top.h) */
 #define HAVE_CORE_ALLOC_TOP
+/* Fixes to shared code found on the SmartLink players of this port (the
+ * YP3 first): playback, codecs, metadata. Kept off upstream's targets */
+#define SL_PORT_FIXES
 #ifndef SIMULATOR
 #define HAVE_BLUETOOTH_DRV_CAL      /* the RF calibration is reused */
 #endif
@@ -78,7 +81,16 @@
  * dev loop writes it before each run; 0x10000-0x1ffff stays for the header
  * and boot stub the stock bootloader will start. */
 #define YP4_CODE_FLASH_BASE 0x00c20000
-#define YP4_CODE_FLASH_END  0x00dbb000
+#define YP4_CODE_FLASH_END  0x00d00000
+/* Codecs too big for the arena run from flash (XIP, as on the YP3:
+ * firmware/target/arm/sl6801/xip-codecs/): code and rodata in this area
+ * (flash 0x100000 to the end of the stock FIRM slot), data, bss and hot
+ * code in the arena, the rest of the arena is their heap */
+#ifndef SIMULATOR
+#define HAVE_XIP_CODECS
+#define XIP_CODEC_AREA_START YP4_CODE_FLASH_END
+#define XIP_CODEC_AREA_SIZE  0x000bb000  /* to flash offset 0x1bb000 */
+#endif
 
 /* GC9307, 240 x 296, RGB565 high byte first on the wire (lcd-yp4.c). */
 #define CONFIG_LCD LCD_YP4

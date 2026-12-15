@@ -18,6 +18,17 @@ XIPCODECDIR := $(CODECDIR)/xip
 
 # codec: flash slot (offset from XIP_CODEC_AREA_START, size), the decoder
 # library rebuilt for XIP (its make variable prefix), other libraries
+ifeq ($(MODELNAME),yp4)
+# yp4.h: flash 0x100000-0x1bb000. AAC first (no SBR yet); MP3, Vorbis and
+# Opus fit the arena as normal codecs
+XIP_AREA := 0x100000 0xbb000
+XIP_aac_SLOT := 0x00000 0x30000
+XIP_aac_LIB := FAADLIB
+XIP_aac_LIBS := $(M4ALIB)
+XIP_CODEC_NAMES := aac
+XIP_CODEC_ALL := $(XIP_CODEC_NAMES)
+else
+XIP_AREA := 0x0E0000 0x70000
 XIP_aac_SLOT := 0x00000 0x24000
 XIP_aac_LIB := FAADLIB
 XIP_aac_LIBS := $(M4ALIB)
@@ -41,6 +52,7 @@ XIP_wma_LIBS := $(ASFLIB)
 # xipcodecs-all builds them all.
 XIP_CODEC_NAMES := aac mpa vorbis opus wma
 XIP_CODEC_ALL := $(XIP_CODEC_NAMES)
+endif
 xipcodecs-all: $(XIP_CODEC_ALL:%=$(XIPCODECDIR)/%.flash)
 XIPCODECS := $(XIP_CODEC_NAMES:%=$(XIPCODECDIR)/%.flash)
 XIPCODEC_FLASH := $(XIPCODECDIR)/codecs.flash
@@ -97,9 +109,9 @@ $(XIPCODECDIR)/%.elf: $(XIPCODECDIR)/%.o $(CODEC_CRT0) $(XIPCODECDIR)/%.link $(C
 		-Wl,$(LDMAP_OPT),$(XIPCODECDIR)/$*.map $(GLOBAL_LDOPTS)
 
 $(XIPCODECDIR)/%.flash: $(XIPCODECDIR)/%.elf $(XIPCODEC_DIR)/xip-codec.py
-	$(call PRINTS,XIP $(@F))python3 $(XIPCODEC_DIR)/xip-codec.py split \
+	$(call PRINTS,XIP $(@F))XIP_AREA="$(XIP_AREA)" python3 $(XIPCODEC_DIR)/xip-codec.py split \
 		$(OC) $< $@
 
 $(XIPCODEC_FLASH): $(XIPCODECS) $(XIPCODEC_DIR)/xip-codec.py
-	$(call PRINTS,XIP $(@F))python3 $(XIPCODEC_DIR)/xip-codec.py pack \
+	$(call PRINTS,XIP $(@F))XIP_AREA="$(XIP_AREA)" python3 $(XIPCODEC_DIR)/xip-codec.py pack \
 		$@ $(XIPCODECS)

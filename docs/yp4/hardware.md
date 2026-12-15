@@ -380,6 +380,15 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   mode the charger is however stock (or a PMU reset) left it, and nothing
   supervises it. LIKELY. Reset default of 0x17 bit 2: unknown.
 
+## Codecs from flash (XIP, 2026-12-15)
+
+As on the YP3 (firmware/target/arm/sl6801/xip-codecs/): codecs too big for the 128 KiB arena
+keep code and rodata in a flash area, flash 0x100000-0x1bb000 (CPU 0xd00000, inside the FIRM
+slot; the core is limited to 0x20000-0x100000, it uses ~431 KB). `make xipcodecs` builds
+lib/rbcodec/codecs/xip/codecs.flash; arb writes it with the core (changed sectors only) and on
+install. AAC: 97 KB of flash, 40 KB RAM image + 60 KB bss in the arena, 28 KB heap. The YP3's
+playback and codec fixes apply through SL_PORT_FIXES (both configs).
+
 ## Audio (clean-room analyst + measured, 2026-12-15)
 
 Analyst sheet: re-yp4/out/audio-facts.md (static, stock FIRM). The codec block, audio PLL, gates and analog
@@ -486,6 +495,11 @@ section match the SL6801's; the data path does not.
   took 33 s: the first attempt's security set-up failed (0x22, LMP response timeout), the
   controller refused the Disconnect (0x0c), the stack restarted it, then the headset connected to
   us, paired, opened HFP and A2DP. The headset refused AVRCP (L2CAP result 4).
+- Bluetooth from the menus (2026-12-15, keys `D D S 800 D D S 800 S`, run config menulog=1): the
+  power item turns it on, auto-connect brings the Pro X back, Resume Playback then streams to it.
+  Playback started after Bluetooth panicked (audio_reset_buffer OOM) with 154 KB free: the free
+  space was a hole below Bluetooth's pinned top blocks and buflib_allocatable() counted it without
+  the block header. The YP3's two buflib fixes now apply to every HAVE_CORE_ALLOC_TOP target.
 - Connect times with the HCI trace (dev-yp4.c bttrace=1: codes, statuses, IO capabilities; never an
   address or a key), Pro X, measured 2026-12-15: reconnect with the stored key 0.66 s to streaming
   (page 280 ms, authentication 44 ms, encryption 63 ms); fresh pairing (btforget=1) 1.2 s: SSP Just

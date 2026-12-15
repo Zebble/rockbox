@@ -58,6 +58,9 @@
 
 /* gui api */
 #include "list.h"
+#ifdef HAVE_DEVLOG
+#include "devlog.h"
+#endif
 
 #define MAX_MENUS 8
 /* used to allow for dynamic menus */
@@ -458,11 +461,36 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
             action = gui_synclist_do_touchscreen(&lists);
 #endif
 
+#ifdef HAVE_DEVLOG
+        /* run config menulog=1: each key's action with the menu and the
+         * selection it found, for key scripts run without a camera */
+        if (action != ACTION_NONE && action != ACTION_UNKNOWN &&
+            action != ACTION_REDRAW) {
+            static int menulog = -1;
+            if (menulog < 0) {
+                char v[4];
+                menulog = dev_config("menulog", v, sizeof v) && v[0] == '1';
+            }
+            if (menulog)
+                dev_log("menu %s: action %d at item %d", lists.title ? lists.title : "",
+                        action, gui_synclist_get_sel_pos(&lists));
+        }
+#endif
         int new_action = menu_callback(action, menu, &lists);
         if (new_action == ACTION_EXIT_AFTER_THIS_MENUITEM)
             ret = MENU_SELECTED_EXIT; /* exit after return from selection */
         else if (new_action == ACTION_REDRAW)
             redraw_lists = true;
+        else if (new_action == ACTION_REQUEST_MENUITEM &&
+                 action != ACTION_REQUEST_MENUITEM)
+        {
+            /* the callback asks for the items again (menu.h) */
+            int msel = get_menu_selection(gui_synclist_get_sel_pos(&lists),
+                                          menu);
+            init_menu_lists(menu, &lists, msel, false, vps, buf, sizeof buf);
+            redraw_lists = true;
+            action = ACTION_NONE;
+        }
         else
             action = new_action;
 

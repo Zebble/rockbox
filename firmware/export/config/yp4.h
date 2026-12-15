@@ -19,6 +19,9 @@
 /* CPU time per thread and in WFI, for the run setting load= (dev-yp4.c;
  * core_sleep() in system-target.h) */
 #define HAVE_THREAD_CPU_ACCOUNTING
+/* The shared Bluetooth driver (sl6801/yp3/bt-ctrl, bt-hci) on the SL6806
+ * ROM controller, without the host stack yet: dev test bt=version */
+#define YP4_BT_DRIVER
 #endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
 #define CPU_FREQ 64000000

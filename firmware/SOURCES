@@ -2115,6 +2115,11 @@ target/arm/sl6806/yp4/usb-yp4.c
 target/arm/sl6806/yp4/power-yp4.c
 #ifdef YP4_DEV
 target/arm/sl6806/yp4/dev-yp4.c
+#ifdef YP4_BT_DRIVER
+target/arm/sl6801/yp3/bt-ctrl-yp3.c
+target/arm/sl6801/yp3/bt-hci-yp3.c
+target/arm/sl6806/yp4/bt-yp4.c
+#endif
 #endif
 #endif /* SL6806 */
 

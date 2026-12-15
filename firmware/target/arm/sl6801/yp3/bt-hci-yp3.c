@@ -21,11 +21,9 @@
 
 #include "config.h"
 #include "system.h"
-#include "sl6801.h"
-#include "mmio-sl6801.h"
 #include "bt-yp3.h"
 #include "bt_drv.h"
-#include "dev-yp3.h"
+#include "bt-target.h"
 #include <string.h>
 
 /* H4 packet headers, indicator byte included. */
@@ -47,7 +45,7 @@
 #define ID_ACL_TX           0xe426   /* ACL data to a link task */
 
 /* Glue command env (ROM BSS 0x803c28). */
-#define GLUE_CMD_ENV        0x00803c28
+#define GLUE_CMD_ENV        BT_RAM(0x00803c28)
 #define GLUE_CMD_CREDIT     (GLUE_CMD_ENV + 0x07)  /* HCI command credits */
 
 /* HCI event codes and status. */
@@ -486,7 +484,7 @@ static unsigned pack_async(uint8_t *p, uint8_t code, uint8_t len)
  * the H4 byte before it) overwrites the end of the previous fragment, so
  * those bytes are saved and restored around the delivery. */
 #define ACL_RX_FRAG     512
-#define ROM_ACL_RX_FREE ((void (*)(void *))BT_THUMB(0x305ec))
+#define ROM_ACL_RX_FREE ((void (*)(void *))BT_THUMB(BT_ROM(0x305ec)))
 static void acl_rx(const struct acl_desc *d)
 {
     uint16_t handle = d->handle & HCI_ACL_HANDLE_MASK;
@@ -775,8 +773,8 @@ static int hci_cmd_hook_stub(uint16_t id, void *param, uint16_t d, uint16_t s)
 void bt_hci_install_cmd_hooks(void)
 {
     static const uint32_t slots[] = {
-        0x00803bbc, 0x00803bc0, 0x00803bc4, 0x00803bc8,
-        0x00803bcc, 0x00803bd0, 0x00803bd4, 0x00803bd8,
+        BT_RAM(0x00803bbc), BT_RAM(0x00803bc0), BT_RAM(0x00803bc4), BT_RAM(0x00803bc8),
+        BT_RAM(0x00803bcc), BT_RAM(0x00803bd0), BT_RAM(0x00803bd4), BT_RAM(0x00803bd8),
     };
     for (unsigned i = 0; i < ARRAYLEN(slots); i++)
         *(volatile uint32_t *)(uintptr_t)slots[i] =

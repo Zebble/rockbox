@@ -9,10 +9,18 @@
     .section .vectors.platform,"ax",%progbits
     .global __vectors_platform
 __vectors_platform:
-    .rept 30
+    .rept 26
+    .word   UIE
+    .endr
+    .word   sl6806_bt_irq           /* IRQ 26: Bluetooth core */
+    .rept 3
     .word   UIE
     .endr
     .word   sl6806_codec_irq        /* IRQ 30: audio codec */
-    .rept 97
+    .rept 25
+    .word   UIE
+    .endr
+    .word   sl6806_bt_sched_irq     /* IRQ 56: Bluetooth scheduler (software) */
+    .rept 71
     .word   UIE
     .endr

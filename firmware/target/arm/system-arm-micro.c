@@ -99,4 +99,6 @@ void securefault_handler(void) ATTR_IRQ_HANDLER;
 # include "irqhandlers-stm32h743.c"
 #elif CONFIG_CPU == SL6806
 void sl6806_codec_irq(void) ATTR_IRQ_HANDLER;
+void sl6806_bt_irq(void) ATTR_IRQ_HANDLER;
+void sl6806_bt_sched_irq(void) ATTR_IRQ_HANDLER;
 #endif

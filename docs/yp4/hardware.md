@@ -425,6 +425,31 @@ section match the SL6801's; the data path does not.
 - On at reset (crt0, after the quad setup); off again before returning to the ROM, whose flash writes
   then run uncached. Writing the slot and running the new image afterwards works (measured).
 
+## Bluetooth (clean-room analysts + measured, 2026-12-15)
+- Stock runs its own software BR/EDR + BLE controller inside FIRM on CPU0; "BT v1.0.1" is its host
+  stack's version, not a separate image. HCI between them is in software only. (analyst, bt-facts)
+- Hardware is the SL6801 family plus a BLE core: BT baseband core 0x40020000 (IRQ 26), BLE core
+  0x40028000/0x40029000 (IRQ 29), exchange memory (EM) 0x40030000, RF 0x40010000/0x40011000. The RF
+  register-file table and the eFuse RF trim rule match the YP3 port's. (analyst)
+- The boot ROM holds a dormant BR/EDR controller (ROM 0x12000..0x37fc0), the same design and nearly
+  the same build as the SL6801 ROM controller the YP3 port runs: YP3 ROM addresses map at -0xdffc
+  (one at -0xe000), RAM at -0xe0 (BSS) / +0x28 (data). No HCI layer, no start-up code: the host
+  supplies both, as on the YP3. Its RAM is 0x800608..0x800697 (ROM-initialised) and
+  0x80129c..0x804548, below our image (0x810000). (analyst, bt-rom-facts)
+- EM is at least 32 KiB: 0x40030000..0x40037fff holds two address-unique patterns with no errors
+  or mirroring, after the BT clocks are on (gate 0x22, clock 0x29, selector 0x1d). The ROM
+  controller's layout needs up to 0x4003640c (0x400369d0 with its LE part): it fits. (measured,
+  dev-yp4.c `xmem=probe`)
+- The ROM controller runs on the YP4 through the shared YP3 driver (sl6801/yp3/bt-ctrl, bt-hci;
+  addresses through BT_ROM()/BT_RAM(), sl6806/yp4/bt-target.h + bt-yp4.c), clocks only, no RF yet:
+  HCI_Reset, Read_Local_Version (HCI 6, rev 0x270f, LMP 6: the identity the driver sets),
+  Read_BD_ADDR (zero: none programmed yet) and Read_Buffer_Size (ACL 1021 x 9, SCO 255 x 4) all
+  answer with status 0; start-up 1.8 ms; NVIC line 56 idle beforehand and works as the scheduler
+  line. (measured 2026-12-15, dev-yp4.c `bt=version`)
+- Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
+  in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
+  CPU ceiling 192 MHz at 1080 mV. (analyst)
+
 ## Panel (clean-room analyst fact sheet, 2026-12-14)
 - **MEASURED 2026-12-14 (arb yp4 lcd, ROM USB, payload/lcd.c): the panel
   works with these facts.** Pads, clock steps, controller words, pin select,

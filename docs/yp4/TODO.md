@@ -56,8 +56,17 @@
 - [ ] Bluetooth A2DP with SBC first. The YP3 (SL6801) port streams A2DP/SBC from Rockbox (bt-*-yp3.c);
       SBC encoder and A2DP/AVDTP carry over. The SL6806 radio (init, calibration, HCI transport)
       needs its own clean-room facts.
-- [ ] Facts that set the codec ceiling (analyst): SL6806 maximum CPU clock; the controller's BT
-      version, EDR rates and whether it has LE Audio (ISO channels).
+- [x] Facts that set the codec ceiling (2026-12-15, hardware.md "Bluetooth"): 192 MHz max; stock's
+      controller has EDR 2 Mbps, LE Audio only as stubs. The ROM holds the SL6801-family controller.
+- [x] EM large enough for the ROM controller (measured >= 32 KiB, 2026-12-15)
+- [x] Shared driver on the SL6806 ROM controller (2026-12-15): BT_ROM()/BT_RAM() region macros
+      (YP3 objects byte-identical), bt-target.h per chip, IRQ 26 + line 56 trampolines. HCI answers
+- [ ] Radio: port bt-rf (RF tables, calibration) after comparing its static values with SL6806 stock
+- [ ] Settings store for the SL6806 (PSMP at 0xffc000; freq_drift is 2 bytes there): bt_addr, freq_drift
+- [ ] Host stack (HAVE_BLUETOOTH): memory budget on 1 MiB, then pairing and A2DP/SBC
+- [ ] Unmatched on the SL6806: the FEC-refusal and slave encryption-pause link patches (handlers
+      not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)
+- [ ] Tidy-up: move the shared bt-* files out of sl6801/yp3 and drop the yp3 names
 - Codec options beyond SBC, best first (the M4 encodes; the headset must support the codec):
   - [ ] SBC at its highest settings ("SBC XQ": dual channel, bitpool ~76, ~450-550 kbps). Close to
         aptX, ~no extra CPU, works with every headset. First step after basic SBC.

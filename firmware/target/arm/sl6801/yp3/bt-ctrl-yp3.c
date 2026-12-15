@@ -27,12 +27,9 @@
 
 #include "config.h"
 #include "system.h"
-#include "sl6801.h"
-#include "irq-yp3.h"
-#include "mmio-sl6801.h"
 #include "bt-yp3.h"
 #include "bt_drv.h"
-#include "dev-yp3.h"
+#include "bt-target.h"
 #include "core_alloc.h"
 #include "core_alloc_top.h"
 #include "panic.h"
@@ -59,29 +56,29 @@ typedef void  (*rom_v_list2)(void *list, void *elem);
 typedef uint32_t (*rom_u_u)(uint32_t);
 typedef uint16_t (*rom_h_u)(uint32_t);
 
-#define ROM_KE_MSG_ALLOC   ((rom_p_alloc)BT_THUMB(0x309ec))
-#define ROM_KE_MSG_SEND    ((rom_v_p)    BT_THUMB(0x30a30))
-#define ROM_KE_MSG_SEND_B  ((rom_v_basic)BT_THUMB(0x30a60))
+#define ROM_KE_MSG_ALLOC   ((rom_p_alloc)BT_THUMB(BT_ROM(0x309ec)))
+#define ROM_KE_MSG_SEND    ((rom_v_p)    BT_THUMB(BT_ROM(0x30a30)))
+#define ROM_KE_MSG_SEND_B  ((rom_v_basic)BT_THUMB(BT_ROM(0x30a60)))
                                                 /* alloc(len 0)+send */
-#define ROM_KE_MSG_FREE    ((rom_v_p)    BT_THUMB(0x30a9e))  /* (msg header) */
-#define ROM_KE_TASK_CREATE ((rom_v_td)   BT_THUMB(0x3089c))
-#define ROM_KE_STATE_SET_ADDR 0x3092c
+#define ROM_KE_MSG_FREE    ((rom_v_p)    BT_THUMB(BT_ROM(0x30a9e)))  /* (msg header) */
+#define ROM_KE_TASK_CREATE ((rom_v_td)   BT_THUMB(BT_ROM(0x3089c)))
+#define ROM_KE_STATE_SET_ADDR BT_ROM(0x3092c)
 #define ROM_KE_STATE_SET   ((rom_v_state)BT_THUMB(ROM_KE_STATE_SET_ADDR))
-#define ROM_KE_ACL_ALLOC   ((rom_p_v)    BT_THUMB(0x305b8))
-#define ROM_KE_SCHED       ((rom_v_v)    BT_THUMB(0x30db4))
+#define ROM_KE_ACL_ALLOC   ((rom_p_v)    BT_THUMB(BT_ROM(0x305b8)))
+#define ROM_KE_SCHED       ((rom_v_v)    BT_THUMB(BT_ROM(0x30db4)))
                                                 /* -> [HOOK_SCHED] */
-#define ROM_CO_LIST_POP    ((rom_p_list) BT_THUMB(0x303cc))
+#define ROM_CO_LIST_POP    ((rom_p_list) BT_THUMB(BT_ROM(0x303cc)))
                                                 /* pop_front(list) */
-#define ROM_CO_LIST_PUSH   ((rom_v_list2)BT_THUMB(0x303ac))
+#define ROM_CO_LIST_PUSH   ((rom_v_list2)BT_THUMB(BT_ROM(0x303ac)))
                                                 /* push_back(list,e) */
-#define ROM_LC_CLK_ISR     ((rom_v_v)    BT_THUMB(0x2f3a4))
-#define ROM_LC_RX_ISR      ((rom_v_v)    BT_THUMB(0x2f388))
-#define ROM_SET_BDADDR     ((rom_v_p)    BT_THUMB(0x3ba30))
-#define ROM_KE_FLUSH       ((rom_v_v)    BT_THUMB(0x30ab0))
+#define ROM_LC_CLK_ISR     ((rom_v_v)    BT_THUMB(BT_ROM(0x2f3a4)))
+#define ROM_LC_RX_ISR      ((rom_v_v)    BT_THUMB(BT_ROM(0x2f388)))
+#define ROM_SET_BDADDR     ((rom_v_p)    BT_THUMB(BT_ROM(0x3ba30)))
+#define ROM_KE_FLUSH       ((rom_v_v)    BT_THUMB(BT_ROM(0x30ab0)))
                                                 /* free pending msgs/timers */
 /* Link-layer data-path lookups for a connection handle (bt_ll_data_*). */
-#define ROM_LL_DATA_STATE  ((rom_u_u)    BT_THUMB(0x3075c))
-#define ROM_LL_DATA_TASK   ((rom_h_u)    BT_THUMB(0x3076c))
+#define ROM_LL_DATA_STATE  ((rom_u_u)    BT_THUMB(BT_ROM(0x3075c)))
+#define ROM_LL_DATA_TASK   ((rom_h_u)    BT_THUMB(BT_ROM(0x3076c)))
 
 /* ======================================================================
  * ROM BSS absolute addresses (< 0x804c00, shared with the ROM).
@@ -89,51 +86,51 @@ typedef uint16_t (*rom_h_u)(uint32_t);
 /* Kernel env. The task table holds a u8 count, then one 8-byte entry per
  * task: u8 type at +0, descriptor pointer at +4. Each co_list is {head,
  * tail}. */
-#define KE_ENV            0x0080415c   /* task table */
+#define KE_ENV            BT_RAM(0x0080415c)   /* task table */
 #define KE_ENV_TASK_TYPE(i) (KE_ENV + 4 + 8 * (i))
 #define KE_ENV_TASK_DESC(i) (KE_ENV + 8 + 8 * (i))
-#define KE_MSG_QUEUE      0x008041b4   /* co_list: ke_msg_send target */
-#define KE_MSG_SAVED_LIST 0x008041bc   /* co_list for KE_MSG_SAVED */
-#define KE_EVT_FIELD      0x008041e4   /* u32 pending event bitfield */
-#define KE_EVT_CB(bit)    (0x008041e8 + 4 * (bit))  /* per-bit callback */
+#define KE_MSG_QUEUE      BT_RAM(0x008041b4)   /* co_list: ke_msg_send target */
+#define KE_MSG_SAVED_LIST BT_RAM(0x008041bc)   /* co_list for KE_MSG_SAVED */
+#define KE_EVT_FIELD      BT_RAM(0x008041e4)   /* u32 pending event bitfield */
+#define KE_EVT_CB(bit)    (BT_RAM(0x008041e8) + 4 * (bit))  /* per-bit callback */
 /* Hook slots. The ROM's kernel API functions are trampolines that jump
  * through these (e.g. ke_msg_alloc 0x309ec reads HOOK_KE_MSG_ALLOC). */
-#define HOOK_CRIT_ENTER   0x00803c1c
-#define HOOK_CRIT_EXIT    0x00803c20
-#define HOOK_RANDOM       0x00803c24
-#define HOOK_POOL_ALLOC   0x008040d0
-#define HOOK_POOL_FREE    0x008040d4
-#define HOOK_POOL1_ALLOC  0x00804124   /* reader not traced */
-#define HOOK_KE_MSG_ALLOC 0x008041a8   /* trampoline 0x309ec */
-#define HOOK_KE_MSG_SEND  0x008041ac   /* trampoline 0x30a30 */
-#define HOOK_KE_MSG_FWD   0x008041b0   /* trampoline 0x30a70 */
-#define HOOK_KE_MALLOC    0x008041cc
-#define HOOK_KE_FREE      0x008041d0
-#define HOOK_KE_TIMER_HW  0x008041d4   /* reader not traced */
-#define HOOK_KE_TIMER_SET 0x008041d8   /* trampoline 0x30bec */
-#define HOOK_KE_TIMER_CLR 0x008041dc   /* trampoline 0x30c9c */
-#define HOOK_KE_TIMER_ACT 0x008041e0   /* trampoline 0x30d0c */
-#define HOOK_SCHED        0x00804200
-#define HOOK_EVT_SET      0x00804204
+#define HOOK_CRIT_ENTER   BT_RAM(0x00803c1c)
+#define HOOK_CRIT_EXIT    BT_RAM(0x00803c20)
+#define HOOK_RANDOM       BT_RAM(0x00803c24)
+#define HOOK_POOL_ALLOC   BT_RAM(0x008040d0)
+#define HOOK_POOL_FREE    BT_RAM(0x008040d4)
+#define HOOK_POOL1_ALLOC  BT_RAM(0x00804124)   /* reader not traced */
+#define HOOK_KE_MSG_ALLOC BT_RAM(0x008041a8)   /* trampoline 0x309ec */
+#define HOOK_KE_MSG_SEND  BT_RAM(0x008041ac)   /* trampoline 0x30a30 */
+#define HOOK_KE_MSG_FWD   BT_RAM(0x008041b0)   /* trampoline 0x30a70 */
+#define HOOK_KE_MALLOC    BT_RAM(0x008041cc)
+#define HOOK_KE_FREE      BT_RAM(0x008041d0)
+#define HOOK_KE_TIMER_HW  BT_RAM(0x008041d4)   /* reader not traced */
+#define HOOK_KE_TIMER_SET BT_RAM(0x008041d8)   /* trampoline 0x30bec */
+#define HOOK_KE_TIMER_CLR BT_RAM(0x008041dc)   /* trampoline 0x30c9c */
+#define HOOK_KE_TIMER_ACT BT_RAM(0x008041e0)   /* trampoline 0x30d0c */
+#define HOOK_SCHED        BT_RAM(0x00804200)
+#define HOOK_EVT_SET      BT_RAM(0x00804204)
 /* ROM bodies for those kernel slots. */
-#define ROM_KE_MSG_ALLOC_IMPL 0x30a01  /* header + param_len from ke_malloc */
-#define ROM_KE_MSG_SEND_IMPL  0x30a3d
-#define ROM_KE_MSG_FWD_IMPL   0x30a7d  /* (param, dest, src): retarget, send */
-#define ROM_KE_TIMER_HW_IMPL  0x30b59  /* program hw timer for head timer */
-#define ROM_KE_TIMER_SET_IMPL 0x30bf9
-#define ROM_KE_TIMER_CLR_IMPL 0x30ca9  /* (id, task): unqueue and free */
-#define ROM_KE_TIMER_ACT_IMPL 0x30d19  /* (id, task): 1 if queued */
-#define ROM_KE_TIMER_EXPIRE   0x30b8d  /* event bit 1 callback */
-#define ROM_POOL1_ALLOC_IMPL  0x305d9  /* block from pool 1, + 4 */
+#define ROM_KE_MSG_ALLOC_IMPL BT_ROM(0x30a01)  /* header + param_len from ke_malloc */
+#define ROM_KE_MSG_SEND_IMPL  BT_ROM(0x30a3d)
+#define ROM_KE_MSG_FWD_IMPL   BT_ROM(0x30a7d)  /* (param, dest, src): retarget, send */
+#define ROM_KE_TIMER_HW_IMPL  BT_ROM(0x30b59)  /* program hw timer for head timer */
+#define ROM_KE_TIMER_SET_IMPL BT_ROM(0x30bf9)
+#define ROM_KE_TIMER_CLR_IMPL BT_ROM(0x30ca9)  /* (id, task): unqueue and free */
+#define ROM_KE_TIMER_ACT_IMPL BT_ROM(0x30d19)  /* (id, task): 1 if queued */
+#define ROM_KE_TIMER_EXPIRE   BT_ROM(0x30b8d)  /* event bit 1 callback */
+#define ROM_POOL1_ALLOC_IMPL  BT_ROM(0x305d9)  /* block from pool 1, + 4 */
 
 /* Packet pool free-list heads (see struct pool_blk). */
-#define POOL_HEAD_0       0x0080296c
+#define POOL_HEAD_0       BT_RAM(0x0080296c)
 #define POOL_HEAD(n)      (POOL_HEAD_0 + 4 * (n))
 /* Link envs, one per link-manager task instance. */
 #define LINK_COUNT        7
 /* LT_ADDRs of the links we are master of, bits 1..7: ROM 0x3b9ec takes the
  * lowest free one (0 if none), 0x3ba14 frees one. */
-#define LT_ADDR_MAP       0x00802c21
+#define LT_ADDR_MAP       BT_RAM(0x00802c21)
 
 /* BT core registers (0x40020000). The layout matches the
  * RivieraWaves BT core: control, interrupt control, status, ack. */
@@ -685,25 +682,25 @@ static const struct hook kernel_hooks[] = {
 
 /* Link-layer slots that take ROM routines, by slot address. */
 static const struct hook rom_link_hooks[] = {
-    { 0x008021c0, ROM_HOOK(0x290c3) }, { 0x008021c4, ROM_HOOK(0x2154d) },
-    { 0x008021c8, ROM_HOOK(0x2d7c1) }, { 0x008021cc, ROM_HOOK(0x2aa6d) },
-    { 0x008021d0, ROM_HOOK(0x2b701) }, { 0x008021d4, ROM_HOOK(0x29891) },
-    { 0x008021d8, ROM_HOOK(0x336e9) }, { 0x008021ec, ROM_HOOK(0x3381d) },
-    { 0x008021f0, ROM_HOOK(0x338d9) },
-    { 0x00802914, ROM_HOOK(0x2e649) }, { 0x0080291c, ROM_HOOK(0x3a7ed) },
-    { 0x00802920, ROM_HOOK(0x2de05) }, { 0x00802924, ROM_HOOK(0x2e041) },
-    { 0x00802928, ROM_HOOK(0x2e2a5) }, { 0x0080292c, ROM_HOOK(0x2e4c5) },
-    { 0x00802930, ROM_HOOK(0x3a8b9) }, { 0x00802938, ROM_HOOK(0x3ae9d) },
-    { 0x0080293c, ROM_HOOK(0x3c119) }, { 0x00802940, ROM_HOOK(0x3a439) },
-    { 0x00802944, ROM_HOOK(0x3a781) }, { 0x0080294c, ROM_HOOK(0x3b379) },
-    { 0x00802958, ROM_HOOK(0x3daa9) }, { 0x0080295c, ROM_HOOK(0x366e9) },
-    { 0x00802960, ROM_HOOK(0x3ab65) },
-    { 0x00802bb0, ROM_HOOK(0x36485) }, { 0x00802bb4, ROM_HOOK(0x364ed) },
-    { 0x00802bcc, ROM_HOOK(0x34b5d) },
-    { 0x008030d0, ROM_HOOK(0x3e791) }, { 0x008030d4, ROM_HOOK(0x3e181) },
-    { 0x00803344, ROM_HOOK(0x31979) },
-    { 0x00803ba4, ROM_HOOK(0x375b9) }, { 0x00803bac, ROM_HOOK(0x37c05) },
-    { 0x00803bb8, ROM_HOOK(0x38bcd) },
+    { BT_RAM(0x008021c0), ROM_HOOK(BT_ROM(0x290c3)) }, { BT_RAM(0x008021c4), ROM_HOOK(BT_ROM(0x2154d)) },
+    { BT_RAM(0x008021c8), ROM_HOOK(BT_ROM(0x2d7c1)) }, { BT_RAM(0x008021cc), ROM_HOOK(BT_ROM(0x2aa6d)) },
+    { BT_RAM(0x008021d0), ROM_HOOK(BT_ROM(0x2b701)) }, { BT_RAM(0x008021d4), ROM_HOOK(BT_ROM(0x29891)) },
+    { BT_RAM(0x008021d8), ROM_HOOK(BT_ROM(0x336e9)) }, { BT_RAM(0x008021ec), ROM_HOOK(BT_ROM(0x3381d)) },
+    { BT_RAM(0x008021f0), ROM_HOOK(BT_ROM(0x338d9)) },
+    { BT_RAM(0x00802914), ROM_HOOK(BT_ROM(0x2e649)) }, { BT_RAM(0x0080291c), ROM_HOOK(BT_ROM(0x3a7ed)) },
+    { BT_RAM(0x00802920), ROM_HOOK(BT_ROM(0x2de05)) }, { BT_RAM(0x00802924), ROM_HOOK(BT_ROM(0x2e041)) },
+    { BT_RAM(0x00802928), ROM_HOOK(BT_ROM(0x2e2a5)) }, { BT_RAM(0x0080292c), ROM_HOOK(BT_ROM(0x2e4c5)) },
+    { BT_RAM(0x00802930), ROM_HOOK(BT_ROM(0x3a8b9)) }, { BT_RAM(0x00802938), ROM_HOOK(BT_ROM(0x3ae9d)) },
+    { BT_RAM(0x0080293c), ROM_HOOK(BT_ROM(0x3c119)) }, { BT_RAM(0x00802940), ROM_HOOK(BT_ROM(0x3a439)) },
+    { BT_RAM(0x00802944), ROM_HOOK(BT_ROM(0x3a781)) }, { BT_RAM(0x0080294c), ROM_HOOK(BT_ROM(0x3b379)) },
+    { BT_RAM(0x00802958), ROM_HOOK(BT_ROM(0x3daa9)) }, { BT_RAM(0x0080295c), ROM_HOOK(BT_ROM(0x366e9)) },
+    { BT_RAM(0x00802960), ROM_HOOK(BT_ROM(0x3ab65)) },
+    { BT_RAM(0x00802bb0), ROM_HOOK(BT_ROM(0x36485)) }, { BT_RAM(0x00802bb4), ROM_HOOK(BT_ROM(0x364ed)) },
+    { BT_RAM(0x00802bcc), ROM_HOOK(BT_ROM(0x34b5d)) },
+    { BT_RAM(0x008030d0), ROM_HOOK(BT_ROM(0x3e791)) }, { BT_RAM(0x008030d4), ROM_HOOK(BT_ROM(0x3e181)) },
+    { BT_RAM(0x00803344), ROM_HOOK(BT_ROM(0x31979)) },
+    { BT_RAM(0x00803ba4), ROM_HOOK(BT_ROM(0x375b9)) }, { BT_RAM(0x00803bac), ROM_HOOK(BT_ROM(0x37c05)) },
+    { BT_RAM(0x00803bb8), ROM_HOOK(BT_ROM(0x38bcd)) },
 };
 
 typedef uint32_t (*rom_fn3)(uint32_t, uint32_t, uint32_t);
@@ -721,9 +718,9 @@ typedef uint32_t (*rom_fn7)(uint32_t, uint32_t, uint32_t, uint32_t,
     (((rom_fn7)BT_THUMB(addr))((a), (b), (c), (d), (e), (f), (g)))
 
 #define CS(ld)              (BT_EM_CS_BASE + (ld) * 0x5cu)
-#define LE(i)               (0x00801384u + (i) * LE_BYTES)
+#define LE(i)               (BT_RAM(0x00801384u) + (i) * LE_BYTES)
 #define LE_BYTES            0x208u
-#define LD                  0x0080296cu
+#define LD                  BT_RAM(0x0080296cu)
 #define LD_COUNT            10          /* link drivers (ROM link-init loop) */
 #define LD_STATE(ld)        (LD + 0x14 + 4 * (ld))  /* u32 */
 #define LD_ROLE(ld)         (LD + 0x110 + (ld))     /* 0 master, 1 slave */
@@ -731,7 +728,7 @@ typedef uint32_t (*rom_fn7)(uint32_t, uint32_t, uint32_t, uint32_t,
 #define LD_STATE_MASK       0x3f00000u
 #define LD_STATE_PRE_FHS    0x0400000u
 #define LD_STATE_FHS        0x1000000u
-#define TX_POWER_DEFAULT    0x00802cf0u /* u8, set-up writes 0x12 */
+#define TX_POWER_DEFAULT    BT_RAM(0x00802cf0u) /* u8, set-up writes 0x12 */
 #define TX_POWER_MAX        0x13
 #define TX_POWER_FLOOR      2
 #define CS_FORMAT           0x0a
@@ -742,12 +739,12 @@ typedef uint32_t (*rom_fn7)(uint32_t, uint32_t, uint32_t, uint32_t,
 /* +0x4d reads 0xff in nearly every packet slot near or far: not a valid
  * RSSI at hook time (F-0215); no valid RSSI location is known yet */
 #define CS_RSSI             0x4d
-#define PEER_FLOW(ld)       (0x008031f9u + (ld))
-#define ACL_TX_ON(ld)       (0x008031f0u + (ld))
-#define AFH_COUNT_A         0x008026a8u /* u32[79] good samples */
-#define AFH_COUNT_B         0x00802568u
+#define PEER_FLOW(ld)       (BT_RAM(0x008031f9u) + (ld))
+#define ACL_TX_ON(ld)       (BT_RAM(0x008031f0u) + (ld))
+#define AFH_COUNT_A         BT_RAM(0x008026a8u) /* u32[79] good samples */
+#define AFH_COUNT_B         BT_RAM(0x00802568u)
 #define AFH_CHANNELS        79
-#define AFH_STATE(ld)       (0x00802224u + (ld))
+#define AFH_STATE(ld)       (BT_RAM(0x00802224u) + (ld))
 #define FLOW_LIMIT_US       200000u     /* our choice (F-0108) */
 #define US_COUNTER          0x40082104u
 
@@ -824,7 +821,7 @@ static void ICODE_ATTR rx_slot_hook(uint32_t cs, uint32_t ld)
 #endif
     if (REG8(LD_ROLE(ld)) == 0) {
         REG8(LD_MARK(ld)) = 2;
-        ROM_CALL(0x3bd28, ld, 2, 1);
+        ROM_CALL(BT_ROM(0x3bd28), ld, 2, 1);
     }
     /* A STOP from a peer that sends few payloads would hold the link
      * silent: release it after FLOW_LIMIT_US; baseband ARQ still holds
@@ -865,7 +862,7 @@ static void ICODE_ATTR afh_assess(uint32_t unused, uint32_t channel)
 /* AFH switch at the instant (F-0101, F-0107) */
 static void afh_switch(uint32_t ld, uint32_t b, uint32_t c, uint32_t d)
 {
-    ((void (*)(uint32_t, uint32_t, uint32_t, uint32_t))BT_THUMB(0x39e00))
+    ((void (*)(uint32_t, uint32_t, uint32_t, uint32_t))BT_THUMB(BT_ROM(0x39e00)))
         (ld, b, c, d);
     if (role_switching && ld < LD_COUNT) {
         REG8(CS(ld) + CS_AFH) &= ~CS_AFH_ON;
@@ -877,7 +874,7 @@ static void afh_switch(uint32_t ld, uint32_t b, uint32_t c, uint32_t d)
 static void ICODE_ATTR link_sched(uint32_t a, uint32_t ld)
 {
     uint32_t before = ld < LD_COUNT ? REG(LD_STATE(ld)) & LD_STATE_MASK : 0;
-    ROM_CALL(0x3c778, a, ld, 0);
+    ROM_CALL(BT_ROM(0x3c778), a, ld, 0);
     if (before == LD_STATE_PRE_FHS &&
         (REG(LD_STATE(ld)) & LD_STATE_MASK) == LD_STATE_FHS)
         role_switching = true;
@@ -892,7 +889,7 @@ void bt_ctrl_role_switch_end(void)
 static uint32_t fwd_374dc(uint32_t a, uint32_t b, uint32_t c, uint32_t d,
                           uint32_t e, uint32_t f, uint32_t g)
 {
-    ROM_CALL7(0x374dc, a, b, c, d, (uint8_t)e, (uint8_t)f, (uint8_t)g);
+    ROM_CALL7(BT_ROM(0x374dc), a, b, c, d, (uint8_t)e, (uint8_t)f, (uint8_t)g);
     return 0;
 }
 
@@ -907,23 +904,23 @@ static void lmp_setup_done(uint32_t task)
     const uint32_t remote = le + 0x6c;
 
     if (!REG8(le + 0x55)) {
-        ROM_CALL(0x29f82, task, 0, 0);      /* HCI Connection Complete */
+        ROM_CALL(BT_ROM(0x29f82), task, 0, 0);      /* HCI Connection Complete */
         REG8(le + 0x55) = 1;
-        ROM_CALL(0x36550, ld, 0, 0);
+        ROM_CALL(BT_ROM(0x36550), ld, 0, 0);
     }
     REG8(le + 0x52) = 1;
     uint16_t types = REG16(le + 0x22);
     /* F-0135: local and remote bytes interleaved; the OR of both results */
     REG16(le + 0x22) =
-        ROM_CALL(0x311cc, types, local_features[0], REG8(remote)) |
-        ROM_CALL7(0x31214, types, local_features[3], REG8(remote + 3),
+        ROM_CALL(BT_ROM(0x311cc), types, local_features[0], REG8(remote)) |
+        ROM_CALL7(BT_ROM(0x31214), types, local_features[3], REG8(remote + 3),
                   local_features[4], REG8(remote + 4),
                   local_features[5], REG8(remote + 5));
-    ROM_CALL(0x3a774, ld, 0, 0);
+    ROM_CALL(BT_ROM(0x3a774), ld, 0, 0);
     bt_ke_msg_send_basic(0xe485, task, task);
     bool power = REG8(remote + LMP_FEAT_POWER_CTRL / 8) &
                  (1u << (LMP_FEAT_POWER_CTRL % 8));
-    ROM_CALL(0x36804, ld, !power, !power);
+    ROM_CALL(BT_ROM(0x36804), ld, !power, !power);
     REG8(le + 0x204) = 0;
     bt_ke_msg_send_basic(0xe4fa, task, task);
     ROM_CALL(ROM_KE_STATE_SET_ADDR, task, 5, 0);
@@ -968,14 +965,14 @@ static int8_t rssi_dbm(uint8_t raw)
 }
 static uint32_t rssi_convert(uint32_t raw) { return (uint8_t)rssi_dbm(raw); }
 
-#define RF_API_OFFSET       0x00803c12u /* u16 slot offset */
+#define RF_API_OFFSET       BT_RAM(0x00803c12u) /* u16 slot offset */
 #define RF_API_OFFSET_VALUE 0x14
 
 /* LMP TX (slot 0x80295c): ROM 0x366e8, counted and traced in dev builds */
 static uint32_t lmp_tx(uint32_t ld, uint32_t pdu, uint32_t len, uint32_t ext)
 {
     uint32_t r = ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))
-                      BT_THUMB(0x366e8))(ld, pdu, len, ext);
+                      BT_THUMB(BT_ROM(0x366e8)))(ld, pdu, len, ext);
 #ifdef YP3_DEV
     lmp_tx_count++;
     if (r == 7)
@@ -992,36 +989,41 @@ static uint32_t lmp_tx(uint32_t ld, uint32_t pdu, uint32_t len, uint32_t ext)
 }
 
 static const struct hook board_link_hooks[] = {
-    { 0x00802bb8, OUR_HOOK(cs_tx_40) },   { 0x00802bbc, OUR_HOOK(cs_tx_40) },
-    { 0x00802bc0, OUR_HOOK(cs_tx_58) },   { 0x00802bc8, OUR_HOOK(cs_tx_58) },
-    { 0x00802bc4, OUR_HOOK(cs_tx_power) },
-    { 0x00802904, OUR_HOOK(rx_slot_hook) },
-    { 0x00802908, OUR_HOOK(hook_nop) },   { 0x0080290c, OUR_HOOK(hook_nop) },
-    { 0x00802910, OUR_HOOK(afh_assess) },
-    { 0x00802918, OUR_HOOK(afh_switch) },
-    { 0x00802934, OUR_HOOK(link_sched) },
-    { 0x00802948, OUR_HOOK(hook_nop) },   { 0x008030cc, OUR_HOOK(hook_nop) },
-    { 0x00802950, OUR_HOOK(hook_nop) },   { 0x00802954, OUR_HOOK(hook_nop) },
-    { 0x008021bc, OUR_HOOK(lmp_setup_done) },
-    { 0x00803ba0, OUR_HOOK(fwd_374dc) },
-    { 0x0080295c, OUR_HOOK(lmp_tx) },
+    { BT_RAM(0x00802bb8), OUR_HOOK(cs_tx_40) },   { BT_RAM(0x00802bbc), OUR_HOOK(cs_tx_40) },
+    { BT_RAM(0x00802bc0), OUR_HOOK(cs_tx_58) },   { BT_RAM(0x00802bc8), OUR_HOOK(cs_tx_58) },
+    { BT_RAM(0x00802bc4), OUR_HOOK(cs_tx_power) },
+    { BT_RAM(0x00802904), OUR_HOOK(rx_slot_hook) },
+    { BT_RAM(0x00802908), OUR_HOOK(hook_nop) },   { BT_RAM(0x0080290c), OUR_HOOK(hook_nop) },
+    { BT_RAM(0x00802910), OUR_HOOK(afh_assess) },
+    { BT_RAM(0x00802918), OUR_HOOK(afh_switch) },
+    { BT_RAM(0x00802934), OUR_HOOK(link_sched) },
+    { BT_RAM(0x00802948), OUR_HOOK(hook_nop) },   { BT_RAM(0x008030cc), OUR_HOOK(hook_nop) },
+    { BT_RAM(0x00802950), OUR_HOOK(hook_nop) },   { BT_RAM(0x00802954), OUR_HOOK(hook_nop) },
+    { BT_RAM(0x008021bc), OUR_HOOK(lmp_setup_done) },
+    { BT_RAM(0x00803ba0), OUR_HOOK(fwd_374dc) },
+    { BT_RAM(0x0080295c), OUR_HOOK(lmp_tx) },
     /* RF API block 0x803bdc + 4n */
-    { 0x00803bdc, OUR_HOOK(hook_nop) },   { 0x00803be0, OUR_HOOK(hook_nop) },
-    { 0x00803be4, OUR_HOOK(tx_power_up) },
-    { 0x00803be8, OUR_HOOK(tx_power_down) },
-    { 0x00803bec, OUR_HOOK(tx_power_request) },
-    { 0x00803bf0, OUR_HOOK(hook_zero) },  { 0x00803bf4, OUR_HOOK(hook_zero) },
-    { 0x00803bf8, OUR_HOOK(rssi_convert) },
-    { 0x00803bfc, OUR_HOOK(hook_nop) },   { 0x00803c00, OUR_HOOK(hook_zero) },
-    { 0x00803c04, OUR_HOOK(hook_nop) },   { 0x00803c08, OUR_HOOK(hook_nop) },
+    { BT_RAM(0x00803bdc), OUR_HOOK(hook_nop) },   { BT_RAM(0x00803be0), OUR_HOOK(hook_nop) },
+    { BT_RAM(0x00803be4), OUR_HOOK(tx_power_up) },
+    { BT_RAM(0x00803be8), OUR_HOOK(tx_power_down) },
+    { BT_RAM(0x00803bec), OUR_HOOK(tx_power_request) },
+    { BT_RAM(0x00803bf0), OUR_HOOK(hook_zero) },  { BT_RAM(0x00803bf4), OUR_HOOK(hook_zero) },
+    { BT_RAM(0x00803bf8), OUR_HOOK(rssi_convert) },
+    { BT_RAM(0x00803bfc), OUR_HOOK(hook_nop) },   { BT_RAM(0x00803c00), OUR_HOOK(hook_zero) },
+    { BT_RAM(0x00803c04), OUR_HOOK(hook_nop) },   { BT_RAM(0x00803c08), OUR_HOOK(hook_nop) },
 };
 
 /* ---- Message-handler patches (F-0104..F-0106): the dispatcher runs ours
  * in place of a ROM handler it resolved ---- */
-#define LM_STATE(task)      ((uint8_t)ROM_CALL(0x309b0, (task), 0, 0))
-#define ROM_AUTH_REQ        0x201c5
-#define ROM_PREFERRED_RATE  0x25439
-#define ROM_ACL_DRAINED     0x2290d
+#define LM_STATE(task)      ((uint8_t)ROM_CALL(BT_ROM(0x309b0), (task), 0, 0))
+#define ROM_AUTH_REQ        BT_ROM(0x201c5)
+/* Two of the patched handlers have no identified SL6806 counterpart (its
+ * ROM differs in that range; bt-addr-map.md): those patches are SL6801 only */
+#if CONFIG_CPU == SL6801
+#define LINK_PATCH_RATE_DRAIN
+#define ROM_PREFERRED_RATE  BT_ROM(0x25439)
+#define ROM_ACL_DRAINED     BT_ROM(0x2290d)
+#endif
 #define ROM_HANDLER(a)      ((ke_msg_func)(uintptr_t)(a))
 
 /* Authentication started in state 0x59 drops the EDR-table answers: wait */
@@ -1032,6 +1034,7 @@ static int patch_auth_req(uint16_t id, void *p, uint16_t dest, uint16_t src)
     return ROM_HANDLER(ROM_AUTH_REQ)(id, p, dest, src);
 }
 
+#ifdef LINK_PATCH_RATE_DRAIN
 /* Refuse FEC (DM packets): a board choice, measured better range */
 static int patch_preferred_rate(uint16_t id, void *p, uint16_t dest,
                                 uint16_t src)
@@ -1047,29 +1050,32 @@ static int patch_acl_drained(uint16_t id, void *p, uint16_t dest,
     unsigned i = BT_KE_TASK_IDX(dest);
     if (LM_STATE(dest) == 0x8a && REG8(LE(i) + 0x3d) == 1) {
         REG8(LE(i) + 0x41) = ((uint8_t *)p)[0];
-        ROM_CALL(0x2ab44, dest, 0, 0);
-        ROM_CALL(0x215d0, i, 0, 0);
-        ROM_CALL(0x3092c, dest, 0x39, 0);
+        ROM_CALL(BT_ROM(0x2ab44), dest, 0, 0);
+        ROM_CALL(BT_ROM(0x215d0), i, 0, 0);
+        ROM_CALL(BT_ROM(0x3092c), dest, 0x39, 0);
         return KE_MSG_CONSUMED;
     }
     return ROM_HANDLER(ROM_ACL_DRAINED)(id, p, dest, src);
 }
+#endif
 
 static ke_msg_func link_patch(ke_msg_func h)
 {
     if (h == ROM_HANDLER(ROM_AUTH_REQ))
         return patch_auth_req;
+#ifdef LINK_PATCH_RATE_DRAIN
     if (h == ROM_HANDLER(ROM_PREFERRED_RATE))
         return patch_preferred_rate;
     if (h == ROM_HANDLER(ROM_ACL_DRAINED))
         return patch_acl_drained;
+#endif
     return h;
 }
 
 static void link_hooks_install(void)
 {
     INSTALL_HOOKS(board_link_hooks);
-    REG8(0x00803c0d) = REG8(0x00803c0e) = REG8(0x00803c0f) = 0;
+    REG8(BT_RAM(0x00803c0d)) = REG8(BT_RAM(0x00803c0e)) = REG8(BT_RAM(0x00803c0f)) = 0;
     REG16(RF_API_OFFSET) = RF_API_OFFSET_VALUE;
     role_switching = false;
     memset(flow_zero_since, 0, sizeof flow_zero_since);
@@ -1109,19 +1115,19 @@ static void em_header_fill(void)
  * and before pool init).
  * ====================================================================== */
 
-#define ROM_KE_INIT        0x30da4
-#define ROM_LT_ADDR_FREE   0x30656  /* all 7 link-address entries free */
-#define ROM_POOL_INIT      0x3052a
-#define ROM_LINK_INIT      0x3a42c  /* per-link loop: needed (F-0121) */
-#define ROM_MEM_ALLOC      0x3062c
-#define ROM_FREE           0x3deb0
-#define KE_TIMER_QUEUE     0x008041c4
+#define ROM_KE_INIT        BT_ROM(0x30da4)
+#define ROM_LT_ADDR_FREE   BT_ROM(0x30656)  /* all 7 link-address entries free */
+#define ROM_POOL_INIT      BT_ROM(0x3052a)
+#define ROM_LINK_INIT      BT_ROM(0x3a42c)  /* per-link loop: needed (F-0121) */
+#define ROM_MEM_ALLOC      BT_ROM(0x3062c)
+#define ROM_FREE           BT_ROM(0x3deb0)
+#define KE_TIMER_QUEUE     BT_RAM(0x008041c4)
 #define KE_ENV_BYTES       0x4c
-#define DESC_LM            0x008005f8
-#define DESC_LC            0x00800660
-#define DESC_LINK          0x00800608
-#define LM_TX_PTRS         0x008021dcu
-#define LM_TX_PTRS_END     0x008021ecu
+#define DESC_LM            BT_RAM(0x008005f8)
+#define DESC_LC            BT_RAM(0x00800660)
+#define DESC_LINK          BT_RAM(0x00800608)
+#define LM_TX_PTRS         BT_RAM(0x008021dcu)
+#define LM_TX_PTRS_END     BT_RAM(0x008021ecu)
 #define EM_WIN_BYTES       0xf0u
 #define EM_WIN_VALUE       0x014313a8u
 #define CORE_CTRL_CLEAR    0x01407000u
@@ -1140,23 +1146,23 @@ static void zero(uint32_t addr, uint32_t len)
 
 /* F-0059: configuration bytes. */
 static const struct { uint32_t a; uint8_t v; } config_bytes[] = {
-    {0x802b46, 0x1c}, {0x802b44, 100}, {0x802964, 0x32}, {0x803c17, 6},
-    {0x803c16, 0x27}, {0x803c15, 0x0f}, {0x803c14, 0}, {0x802b42, 0x1e},
-    {0x802969, 3}, {0x802966, 7}, {0x802b41, 8}, {0x802b40, 9},
-    {0x802b3f, 10}, {0x802b3e, 0x0b}, {0x802b3d, 0x0c}, {0x802b3c, 0x0d},
-    {0x802b3b, 0x0e}, {0x802967, 0x0f}, {0x802b3a, 0x10}, {0x802b39, 0x11},
-    {0x802b38, 0x12}, {0x802b37, 0x13}, {0x80296a, 0x1c}, {0x802b36, 1},
-    {0x802968, 2}, {0x80296b, 3}, {0x80422e, 0x1e}, {0x80420b, 0x0e},
-    {0x80420a, 2}, {0x80422d, 0x12}, {0x80422c, 2}, {0x80422b, 0x16},
-    {0x80422a, 3}, {0x804223, 0x16}, {0x804222, 3}, {0x804209, 10},
-    {0x804208, 2},
+    {BT_RAM(0x802b46), 0x1c}, {BT_RAM(0x802b44), 100}, {BT_RAM(0x802964), 0x32}, {BT_RAM(0x803c17), 6},
+    {BT_RAM(0x803c16), 0x27}, {BT_RAM(0x803c15), 0x0f}, {BT_RAM(0x803c14), 0}, {BT_RAM(0x802b42), 0x1e},
+    {BT_RAM(0x802969), 3}, {BT_RAM(0x802966), 7}, {BT_RAM(0x802b41), 8}, {BT_RAM(0x802b40), 9},
+    {BT_RAM(0x802b3f), 10}, {BT_RAM(0x802b3e), 0x0b}, {BT_RAM(0x802b3d), 0x0c}, {BT_RAM(0x802b3c), 0x0d},
+    {BT_RAM(0x802b3b), 0x0e}, {BT_RAM(0x802967), 0x0f}, {BT_RAM(0x802b3a), 0x10}, {BT_RAM(0x802b39), 0x11},
+    {BT_RAM(0x802b38), 0x12}, {BT_RAM(0x802b37), 0x13}, {BT_RAM(0x80296a), 0x1c}, {BT_RAM(0x802b36), 1},
+    {BT_RAM(0x802968), 2}, {BT_RAM(0x80296b), 3}, {BT_RAM(0x80422e), 0x1e}, {BT_RAM(0x80420b), 0x0e},
+    {BT_RAM(0x80420a), 2}, {BT_RAM(0x80422d), 0x12}, {BT_RAM(0x80422c), 2}, {BT_RAM(0x80422b), 0x16},
+    {BT_RAM(0x80422a), 3}, {BT_RAM(0x804223), 0x16}, {BT_RAM(0x804222), 3}, {BT_RAM(0x804209), 10},
+    {BT_RAM(0x804208), 2},
 };
 
 /* F-0070: ranges zeroed before the set-up. */
 static const struct { uint32_t a, len; } zero_ranges[] = {
-    {0x80296c, 0x1c4}, {0x802c04, 0x28}, {0x802cf4, 0x374}, {0x8030d8, 0x148},
-    {0x803220, 0x6c}, {0x802b48, 0x68}, {0x802208, 0x614}, {0x802c2c, 0xc0},
-    {0x80281c, 0xe8}, {0x802bd8, 0x12},
+    {BT_RAM(0x80296c), 0x1c4}, {BT_RAM(0x802c04), 0x28}, {BT_RAM(0x802cf4), 0x374}, {BT_RAM(0x8030d8), 0x148},
+    {BT_RAM(0x803220), 0x6c}, {BT_RAM(0x802b48), 0x68}, {BT_RAM(0x802208), 0x614}, {BT_RAM(0x802c2c), 0xc0},
+    {BT_RAM(0x80281c), 0xe8}, {BT_RAM(0x802bd8), 0x12},
 };
 
 /* F-0063: local LMP features (EDR set, with 0x802b34 = 1) and the
@@ -1164,8 +1170,8 @@ static const struct { uint32_t a, len; } zero_ranges[] = {
 static const uint8_t local_features[8] = {
     0x7f, 0xfe, 0xcd, 0xfa, 0xdb, 0xfd, 0x7b, 0x87,
 };
-#define FILTER_A      0x00802cf4u
-#define FILTER_B      0x00802d3au
+#define FILTER_A      BT_RAM(0x00802cf4u)
+#define FILTER_B      BT_RAM(0x00802d3au)
 #define FILTER_BYTES  0x46u
 static const uint8_t filter_a[] = {
     0x1e, 0, 0x3c, 0, 0x1d, 0, 0x3c, 0, 0, 1,
@@ -1185,42 +1191,42 @@ static void filter_fill(uint32_t addr, const uint8_t *v, size_t n)
 /* F-0061 group A (RF API and EDR config; after the zeroing). */
 static void group_a(void)
 {
-    W8(0x802c1f, 0xfa);
-    W8(0x802c20, 10);
-    W16(0x802b04, REG8(0x803c0d) << 7);
-    W16(0x802b06, REG8(0x803c0e) << 7);
-    W8(0x802b08, REG8(0x803c0f));
-    W8(0x802b34, 1);
+    W8(BT_RAM(0x802c1f), 0xfa);
+    W8(BT_RAM(0x802c20), 10);
+    W16(BT_RAM(0x802b04), REG8(BT_RAM(0x803c0d)) << 7);
+    W16(BT_RAM(0x802b06), REG8(BT_RAM(0x803c0e)) << 7);
+    W8(BT_RAM(0x802b08), REG8(BT_RAM(0x803c0f)));
+    W8(BT_RAM(0x802b34), 1);
     W16(RF_API_OFFSET, RF_API_OFFSET_VALUE);
 }
 
 static void group_b(void)
 {
-    W16(0x802b88, 0x2000);
-    W8(0x802b96, 0x38);
-    W8(0x802b2e, 0); W8(0x802b95, 0); W8(0x802baf, 0); W8(0x802b91, 0);
-    W8(0x802bad, 1);
-    W8(0x802bae, 0);
-    W8(0x802c1d, 1);
-    W8(0x802bd1, 1);
+    W16(BT_RAM(0x802b88), 0x2000);
+    W8(BT_RAM(0x802b96), 0x38);
+    W8(BT_RAM(0x802b2e), 0); W8(BT_RAM(0x802b95), 0); W8(BT_RAM(0x802baf), 0); W8(BT_RAM(0x802b91), 0);
+    W8(BT_RAM(0x802bad), 1);
+    W8(BT_RAM(0x802bae), 0);
+    W8(BT_RAM(0x802c1d), 1);
+    W8(BT_RAM(0x802bd1), 1);
 }
 
 static void group_c(void)
 {
-    W8(0x802b03, 0);
-    W8(0x803c0c, 0x12);
-    W8(0x802cf0, 0x12);
-    W8(0x802b09, 0);
-    W8(0x802bd8, 0);
-    W32(0x802b10, 0x1b);
-    W32(0x802b14, 0x070004ff);
-    W8(0x802b0a, 0);
-    W32(0x802c24, 0);
-    W8(0x8031eb, 1);
-    W8(0x802c1e, 0);
+    W8(BT_RAM(0x802b03), 0);
+    W8(BT_RAM(0x803c0c), 0x12);
+    W8(BT_RAM(0x802cf0), 0x12);
+    W8(BT_RAM(0x802b09), 0);
+    W8(BT_RAM(0x802bd8), 0);
+    W32(BT_RAM(0x802b10), 0x1b);
+    W32(BT_RAM(0x802b14), 0x070004ff);
+    W8(BT_RAM(0x802b0a), 0);
+    W32(BT_RAM(0x802c24), 0);
+    W8(BT_RAM(0x8031eb), 1);
+    W8(BT_RAM(0x802c1e), 0);
     W8(LT_ADDR_MAP, 0);
-    W32(0x802c0c, 0);
-    W32(0x802c10, 0);
+    W32(BT_RAM(0x802c0c), 0);
+    W32(BT_RAM(0x802c10), 0);
 }
 
 /* F-0061: link-controller block (cold start and HCI_Reset). The ROM init
@@ -1230,36 +1236,36 @@ static void group_c(void)
 static void link_controller_block(void)
 {
     ROM_CALL0(ROM_LT_ADDR_FREE);
-    zero(0x8038f4, 0x220);
-    zero(0x8032f0, 0x54);
-    W8(0x803b0c, 1);
-    W8(0x803b0e, 1);
-    W16(0x8032f6, 0x1fa0);
-    W16(0x8032f8, 0);
-    W8(0x803340, 5);
-    W8(0x8032f4, 0);
-    zero(0x803911, 0xf8);
-    W8(0x803910, 0);
-    W8(0x8032f0, 0);
-    W8(0x8032f2, 7);
-    W8(0x8032f3, 0x10);
-    W8(0x8032f1, 0);
-    W16(0x8038fe, 0x80);
-    W16(0x803906, 0x80);
-    W8(0x803b0a, 0);
-    W16(0x803900, 0x400);
-    W16(0x803908, 0x400);
-    W8(0x803b11, 0);
-    W8(0x803b0d, 0);
-    W32(0x8038f8, ROM_CALL(ROM_MEM_ALLOC, 0x400, 0, 0));
-    W32(0x8038f4, ROM_CALL(ROM_MEM_ALLOC, 0x400, 0, 0));
-    W16(0x803b02, 0x8b33);
-    W8(0x803b04, 0x9e);
-    ROM_CALL(0x31464, 0x8032fa, 0, 0);
-    ROM_CALL0(0x38d18);
-    ROM_CALL0(0x328f8);
-    ROM_CALL0(0x31188);
-    ROM_CALL0(0x31de4);
+    zero(BT_RAM(0x8038f4), 0x220);
+    zero(BT_RAM(0x8032f0), 0x54);
+    W8(BT_RAM(0x803b0c), 1);
+    W8(BT_RAM(0x803b0e), 1);
+    W16(BT_RAM(0x8032f6), 0x1fa0);
+    W16(BT_RAM(0x8032f8), 0);
+    W8(BT_RAM(0x803340), 5);
+    W8(BT_RAM(0x8032f4), 0);
+    zero(BT_RAM(0x803911), 0xf8);
+    W8(BT_RAM(0x803910), 0);
+    W8(BT_RAM(0x8032f0), 0);
+    W8(BT_RAM(0x8032f2), 7);
+    W8(BT_RAM(0x8032f3), 0x10);
+    W8(BT_RAM(0x8032f1), 0);
+    W16(BT_RAM(0x8038fe), 0x80);
+    W16(BT_RAM(0x803906), 0x80);
+    W8(BT_RAM(0x803b0a), 0);
+    W16(BT_RAM(0x803900), 0x400);
+    W16(BT_RAM(0x803908), 0x400);
+    W8(BT_RAM(0x803b11), 0);
+    W8(BT_RAM(0x803b0d), 0);
+    W32(BT_RAM(0x8038f8), ROM_CALL(ROM_MEM_ALLOC, 0x400, 0, 0));
+    W32(BT_RAM(0x8038f4), ROM_CALL(ROM_MEM_ALLOC, 0x400, 0, 0));
+    W16(BT_RAM(0x803b02), 0x8b33);
+    W8(BT_RAM(0x803b04), 0x9e);
+    ROM_CALL(BT_ROM(0x31464), BT_RAM(0x8032fa), 0, 0);
+    ROM_CALL0(BT_ROM(0x38d18));
+    ROM_CALL0(BT_ROM(0x328f8));
+    ROM_CALL0(BT_ROM(0x31188));
+    ROM_CALL0(BT_ROM(0x31de4));
 }
 
 /* F-0064 steps (3)..(13): run at the cold start and again by HCI_Reset
@@ -1276,9 +1282,9 @@ static void controller_setup(void)
     ROM_CALL0(ROM_POOL_INIT);
     acl_tx_blks_record();
     /* (6) */
-    ROM_CALL0(0x3d23c);     /* needed: without it the peer drops the link (F-0173) */
+    ROM_CALL0(BT_ROM(0x3d23c));     /* needed: without it the peer drops the link (F-0173) */
     for (uint32_t i = 0; i < 10; i++)
-        ROM_CALL(ROM_LINK_INIT, i, 0x802c14, 0x802beb);
+        ROM_CALL(ROM_LINK_INIT, i, BT_RAM(0x802c14), BT_RAM(0x802beb));
     /* (7) */
     group_b();
     /* (8) */
@@ -1287,18 +1293,18 @@ static void controller_setup(void)
     /* (9) */
     group_c();
     /* (10) */
-    ROM_CALL0(0x3dfcc);
-    ROM_CALL0(0x39554);     /* needed: pages never reach the peer without it (F-0173) */
+    ROM_CALL0(BT_ROM(0x3dfcc));
+    ROM_CALL0(BT_ROM(0x39554));     /* needed: pages never reach the peer without it (F-0173) */
     /* (11) */
     filter_fill(FILTER_A, filter_a, sizeof filter_a);
     filter_fill(FILTER_B, filter_b, sizeof filter_b);
     /* (12) */
-    memset((void *)0x802af3, 0xff, 0x10);
-    memcpy((void *)0x802c04, local_features, sizeof local_features);
+    memset((void *)BT_RAM(0x802af3), 0xff, 0x10);
+    memcpy((void *)BT_RAM(0x802c04), local_features, sizeof local_features);
     /* (13) */
     REG(BT_CORE_1E4) = CORE_1E4_INIT;
     REG(BT_CORE_INTCNTL) = CORE_INTCNTL_INIT;
-    REG(BT_CORE_1B0) = REG8(0x802b42) | 0x8000u;
+    REG(BT_CORE_1B0) = REG8(BT_RAM(0x802b42)) | 0x8000u;
     REG(BT_CORE_118) |= 1u << 3;
     REG(BT_CORE_CTRL) = (REG(BT_CORE_CTRL) & ~CORE_CTRL_CLEAR) |
                           CORE_CTRL_SET;
@@ -1332,10 +1338,10 @@ static void controller_init(void)
     for (unsigned i = 0; i < LINK_COUNT; i++) {
         ROM_KE_STATE_SET(BT_KE_TASK_ID(BT_KE_TASK_LM, i), 0);
         zero(LE(i), LE_BYTES);
-        ROM_CALL(0x2d960, 1, 2, 0);
+        ROM_CALL(BT_ROM(0x2d960), 1, 2, 0);
     }
     zero(LM_TX_PTRS, LM_TX_PTRS_END - LM_TX_PTRS);
-    W16(0x8021f4, 0);
+    W16(BT_RAM(0x8021f4), 0);
     /* (15) link controller */
     link_controller_block();
     ROM_KE_TASK_CREATE(BT_KE_TASK_LC, (const void *)DESC_LC);
@@ -1373,13 +1379,13 @@ static void controller_reset(void)
         ROM_KE_STATE_SET(BT_KE_TASK_ID(BT_KE_TASK_LM, i), 0);
         zero(LE(i), LE_BYTES);
     }
-    W8(0x802200, 0);
-    for (uint32_t a = LM_TX_PTRS; a <= 0x8021e8; a += 4)
+    W8(BT_RAM(0x802200), 0);
+    for (uint32_t a = LM_TX_PTRS; a <= BT_RAM(0x8021e8); a += 4)
         if (REG(a)) {
             ROM_CALL(ROM_FREE, REG(a), 0, 0);
             REG(a) = 0;
         }
-    W16(0x8021f4, 0);
+    W16(BT_RAM(0x8021f4), 0);
     link_controller_block();
     bt_ctrl_exit_critical();
 }
@@ -1523,7 +1529,7 @@ static bool link_dev_cmd(char *arg)
                 REG8(AFH_STATE(ld)));
         dev_log("  flow %u acl_tx %u queue %08lx stops %lu forced %lu",
                 REG8(PEER_FLOW(ld)), REG8(ACL_TX_ON(ld)),
-                (unsigned long)REG(0x00803038u + 4 * ld),
+                (unsigned long)REG(BT_RAM(0x00803038u) + 4 * ld),
                 (unsigned long)flow_stops[ld],
                 (unsigned long)flow_forced[ld]);
         dev_log("  rx packets %lu (bit 8: %lu) none %lu suspect %lu (last %04x)",

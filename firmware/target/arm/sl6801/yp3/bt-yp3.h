@@ -70,6 +70,27 @@ void bt_ctrl_yp3_stop(void);
 
 #define BT_THUMB(addr)   ((addr) | 1u)  /* ROM function pointer */
 
+/* ROM and RAM addresses below are the SL6801's. On the SL6806 the same
+ * controller sits in its boot ROM, shifted per region (re-yp4 analyst,
+ * bt-addr-map.md; each region checked against the SL6806 ROM): the SBC
+ * encoder library +0x3d4b4, the ROM heap's malloc/free +0x30000, the three
+ * low link-manager functions -0xe000, the rest of the controller -0xdffc;
+ * RAM: the controller's initialised data +0x28, the ROM heap hooks +4, its
+ * BSS -0xe0. Constant expressions: they fold at compile time. */
+#if defined(CONFIG_CPU) && defined(SL6806) && CONFIG_CPU == SL6806
+#define BT_ROM(a) ((uint32_t)(a) + ((uint32_t)(a) < 0x12000u ? 0x30000u : \
+                   (uint32_t)(a) < 0x1f000u ? 0x3d4b4u : \
+                   (uint32_t)(a) < 0x22000u ? (uint32_t)-0xe000 : (uint32_t)-0xdffc))
+#define BT_RAM(a) ((uint32_t)(a) + \
+                   ((uint32_t)(a) >= 0x8005e0u && (uint32_t)(a) < 0x800670u ? 0x28u : \
+                    (uint32_t)(a) >= 0x8009a8u && (uint32_t)(a) < 0x8009d0u ? 4u : \
+                    (uint32_t)(a) >= 0x80137cu && (uint32_t)(a) < 0x804630u ? \
+                        (uint32_t)-0xe0 : 0u))
+#else
+#define BT_ROM(a) (a)
+#define BT_RAM(a) (a)
+#endif
+
 /* ROM kernel task types. Roles follow this driver's traced call sites (the
  * ROM has no symbols): 0x38 takes the controller-wide HCI commands (message
  * ids 0xe0xx); 0x39 has one instance per link env and takes the

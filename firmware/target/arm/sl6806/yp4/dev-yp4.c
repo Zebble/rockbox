@@ -166,6 +166,50 @@ static void load_log(int secs)
     }
 }
 
+/* xmem=probe: how much Bluetooth exchange memory exists (bt-rom-facts:
+ * the ROM controller's layout needs 0x40030000..0x4003640c; stock FIRM
+ * uses up to 0x40034430). BT clocks on first, as bt-facts "Clocks". */
+#define XMEM_BASE 0x40030000u
+#define XMEM_TEST 0x8000u
+
+static void xmem_probe(void)
+{
+    REG(0x40080030) |= 0x10;            /* clock 0x29 */
+    REG(0x40080074) |= 1u << 2;         /* gate 0x22 */
+    REG(0x40080064) |= 1u << 2;
+    REG(0x400800e8) |= 1u;              /* selector 0x1d */
+    udelay(10);
+    for (uint32_t o = 0; o < XMEM_TEST; o += 4) {
+        if (!(o & 0x3ff))
+            dev_log("xmem: writing %08lx", (unsigned long)(XMEM_BASE + o));
+        REG(XMEM_BASE + o) = 0x5a000000u ^ (XMEM_BASE + o);
+    }
+    uint32_t bad = 0, first_bad = 0, last_good = 0;
+    for (uint32_t o = 0; o < XMEM_TEST; o += 4) {
+        uint32_t got = REG(XMEM_BASE + o);
+        if (got == (0x5a000000u ^ (XMEM_BASE + o))) {
+            last_good = XMEM_BASE + o;
+        } else {
+            if (!bad++) {
+                first_bad = XMEM_BASE + o;
+                dev_log("xmem: %08lx reads %08lx", (unsigned long)first_bad,
+                        (unsigned long)got);
+            }
+        }
+    }
+    /* a second pattern, inverted, to catch stuck bits */
+    uint32_t bad2 = 0;
+    for (uint32_t o = 0; o < XMEM_TEST; o += 4)
+        REG(XMEM_BASE + o) = ~(XMEM_BASE + o);
+    for (uint32_t o = 0; o < XMEM_TEST; o += 4)
+        if (REG(XMEM_BASE + o) != ~(XMEM_BASE + o) && XMEM_BASE + o < (first_bad ? first_bad : ~0u))
+            bad2++;
+    dev_log("xmem: %lu of %lu words bad, first bad %08lx, last good %08lx, "
+            "inverted-pattern errors below first bad: %lu",
+            (unsigned long)bad, (unsigned long)(XMEM_TEST / 4), (unsigned long)first_bad,
+            (unsigned long)last_good, (unsigned long)bad2);
+}
+
 static long race_end;
 static unsigned long race_strips;
 static long race_stack[DEFAULT_STACK_SIZE / sizeof(long)];
@@ -319,6 +363,21 @@ static void watch_thread(void)
      * off and then on */
     if (dev_config("xip", v, sizeof v) && !strcmp(v, "bench"))
         xip_bench();
+
+#ifdef YP4_BT_DRIVER
+    /* bt=version: the ROM controller answers HCI (bt-yp4.c) */
+    if (dev_config("bt", v, sizeof v) && !strcmp(v, "version")) {
+        extern void yp4_bt_dev_version(void);
+        sleep(2 * HZ);
+        yp4_bt_dev_version();
+    }
+#endif
+
+    /* xmem=probe: the Bluetooth exchange memory's size */
+    if (dev_config("xmem", v, sizeof v) && !strcmp(v, "probe")) {
+        sleep(2 * HZ);
+        xmem_probe();
+    }
 
     /* lcd=race: two threads updating the screen at once for 10 s (a frame's
      * DMA yields; the driver's lock keeps them apart) */

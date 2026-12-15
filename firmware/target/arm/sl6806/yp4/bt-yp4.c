@@ -201,4 +201,64 @@ void yp4_bt_dev_scan(unsigned seconds)
     bt_drv_close();
     dev_log("bt: closed");
 }
+
+/* HCI trace for finding where a procedure stalls: direction, time, the
+ * command's opcode or the event's code, statuses, and the bytes that
+ * follow a BD_ADDR in pairing events (IO capability, auth requirements).
+ * Never an address or a key; no ACL data, no Number_Of_Completed_Packets.
+ * Run config bttrace=1. */
+static int trace_on = -1;               /* -1: not read yet */
+
+static bool addr_first_event(uint8_t ev)
+{
+    switch (ev) {
+    case 0x04: case 0x07: case 0x16: case 0x17: case 0x18: case 0x31:
+    case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x3d:
+        return true;
+    }
+    return false;
+}
+
+void yp4_bt_hci_trace(bool tx, const void *pkt, size_t len)
+{
+    const uint8_t *p = pkt;
+    (void)tx;                           /* the H4 type says which way */
+    if (trace_on < 0) {
+        char v[4];
+        trace_on = dev_config("bttrace", v, sizeof v) && v[0] == '1';
+    }
+    if (!trace_on || len < 3 || p[0] == 0x02 || p[0] == 0x03)
+        return;
+    unsigned long ms = (unsigned long)(sl6806_usec() / 1000);
+    if (p[0] == 0x01 && len >= 4) {
+        unsigned op = p[1] | p[2] << 8;
+        if (op == 0x042b && len >= 4 + 9)       /* IO_Capability_Reply */
+            dev_log("bt trace %lu tx cmd %04x io %02x oob %02x auth %02x",
+                    ms, op, p[10], p[11], p[12]);
+        else
+            dev_log("bt trace %lu tx cmd %04x (%u bytes)", ms, op, p[3]);
+        return;
+    }
+    if (p[0] != 0x04)
+        return;
+    uint8_t ev = p[1], plen = p[2];
+    if (ev == 0x13)
+        return;
+    if (ev == 0x0e && len >= 7)                 /* Command Complete */
+        dev_log("bt trace %lu rx cc %04x status %02x", ms,
+                p[4] | p[5] << 8, len > 6 ? p[6] : 0);
+    else if (ev == 0x0f && len >= 7)            /* Command Status */
+        dev_log("bt trace %lu rx cs %04x status %02x", ms,
+                p[5] | p[6] << 8, p[3]);
+    else if (ev == 0x18)                        /* Link_Key_Notification */
+        dev_log("bt trace %lu rx ev 18 (key not shown)", ms);
+    else if (addr_first_event(ev))
+        dev_log("bt trace %lu rx ev %02x after addr: %02x %02x %02x", ms, ev,
+                plen > 6 ? p[9] : 0, plen > 7 ? p[10] : 0,
+                plen > 8 ? p[11] : 0);
+    else
+        dev_log("bt trace %lu rx ev %02x (%u bytes): %02x %02x %02x", ms, ev,
+                plen, plen > 0 ? p[3] : 0, plen > 1 ? p[4] : 0,
+                plen > 2 ? p[5] : 0);
+}
 #endif

@@ -486,6 +486,12 @@ section match the SL6801's; the data path does not.
   took 33 s: the first attempt's security set-up failed (0x22, LMP response timeout), the
   controller refused the Disconnect (0x0c), the stack restarted it, then the headset connected to
   us, paired, opened HFP and A2DP. The headset refused AVRCP (L2CAP result 4).
+- Connect times with the HCI trace (dev-yp4.c bttrace=1: codes, statuses, IO capabilities; never an
+  address or a key), Pro X, measured 2026-12-15: reconnect with the stored key 0.66 s to streaming
+  (page 280 ms, authentication 44 ms, encryption 63 ms); fresh pairing (btforget=1) 1.2 s: SSP Just
+  Works, both sides IO capability 3 (NoInputNoOutput), auth requirements 4, pairing done 0.38 s after
+  the page; AVRCP opened and the headset reported its volume. The 30 s stall of the first session
+  (Authentication_Requested ended by 0x22) did not recur: intermittent, cause not known.
 - Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
   in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
   CPU ceiling 192 MHz at 1080 mV. (analyst)

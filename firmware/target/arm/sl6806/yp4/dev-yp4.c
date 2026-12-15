@@ -343,7 +343,8 @@ static bool bt_wait_status(enum bt_status want, int seconds)
 /* bt=a2dp with btpeer=ADDR (a sink, e.g. arb bt-peer pcsink): stack on,
  * connect, the Bluetooth sink, the test tone for btsecs= s (default 20),
  * then back to the built-in output and off. btsrc=play: no tone, whatever
- * play= is playing moves to Bluetooth for those seconds instead. Logs
+ * play= is playing moves to Bluetooth for those seconds instead.
+ * btforget=1: pair afresh (forget the peer's key first). Logs
  * states, no addresses. */
 static void bt_a2dp_test(void)
 {
@@ -361,6 +362,9 @@ static void bt_a2dp_test(void)
         return;
     }
     dev_log("bt a2dp: on after %ld ms", (current_tick - t) * 1000 / HZ);
+    char fg[4];
+    if (dev_config("btforget", fg, sizeof fg) && fg[0] == '1')
+        dev_log("bt a2dp: forget the peer's key first: %d", bt_forget(&addr));
     t = current_tick;
     dev_log("bt a2dp: connect: %d", bt_connect(&addr));
     if (!bt_wait_status(BT_STATUS_CONNECTED, 40)) {

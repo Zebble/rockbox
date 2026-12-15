@@ -239,6 +239,8 @@ void bt_ctrl_deliver_host(uint8_t type, uint8_t *hdr, size_t len)
 #ifdef YP3_DEV
     if (hci_trace)
         hci_dev_hex("rx", hdr - 1, len + 1);
+#elif defined(BT_TARGET_HCI_TRACE)
+    BT_TARGET_HCI_TRACE(false, hdr - 1, len + 1);
 #endif
     bt_recv(hdr - 1, len + 1);
 }
@@ -694,6 +696,8 @@ bool bt_drv_send(const void *pkt, size_t len)
 #ifdef YP3_DEV
     if (hci_trace)
         hci_dev_hex("tx", pkt, len);
+#elif defined(BT_TARGET_HCI_TRACE)
+    BT_TARGET_HCI_TRACE(true, pkt, len);
 #endif
 
     if (b[0] == BT_H4_CMD) {

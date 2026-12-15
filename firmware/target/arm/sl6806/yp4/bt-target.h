@@ -77,6 +77,12 @@ void sl6801_clock_gate_disable(unsigned id);
 #define BT_NVIC_ISPR0           0xe000e200u
 
 void yp4_bt_irq_install(unsigned irq, void (*handler)(void));
+
+#ifdef YP4_DEV
+/* HCI trace without addresses or keys (bt-yp4.c; run config bttrace=1) */
+void yp4_bt_hci_trace(bool tx, const void *pkt, size_t len);
+#define BT_TARGET_HCI_TRACE yp4_bt_hci_trace
+#endif
 static inline __attribute__((always_inline))
 void yp3_irq_install(unsigned irq, void (*handler)(void))
 {

@@ -9,6 +9,9 @@
 #ifdef YP4_DEV
 #include "dev-yp4.h"
 #include "devlog.h"
+#include "lcd.h"
+#include "font.h"
+#include "backlight-target.h"
 #endif
 
 /* No battery reading yet (CONFIG_BATTERY_MEASURE 0): placeholder curve for
@@ -71,14 +74,25 @@ void yp4_reboot(void)
         ;
 }
 
-/* Power-off, first try (system-facts Q4): the power key's hold to come
- * back on to 1000 ms (PMU 0x24 bits 1:0 = 0, as stock does before its
- * soft power-off), then PMU 0x21 |= 3 (the value stock's power-off hands
- * to the always-on sequencer). Still on a second later: reboot. */
+/* Power-off (system-facts Q4): the power key's hold to come back on to
+ * 1000 ms (PMU 0x24 bits 1:0 = 0, as stock does before its soft
+ * power-off), then PMU 0x21 |= 3 (the value stock's power-off hands to
+ * the always-on sequencer). Dev builds first put a notice on the lit
+ * screen and stop there if power stays: a dark screen is then a real
+ * power-off, not the backlight timing out or a reboot. Release builds
+ * reboot if still on a second later. */
 void power_off(void)
 {
 #ifdef YP4_DEV
     dev_poweroff_check();
+    lcd_setfont(FONT_SYSFIXED);
+    lcd_clear_display();
+    lcd_putsxy(4, 4, "POWER-OFF TEST");
+    lcd_putsxy(4, 24, "PMU 0x21 |= 3 written.");
+    lcd_putsxy(4, 44, "If you can read this,");
+    lcd_putsxy(4, 64, "STILL ON: power stayed.");
+    lcd_update();
+    backlight_hw_on();
 #endif
     disable_irq();
     pmu_update(0x24, 3u, 0);
@@ -86,6 +100,9 @@ void power_off(void)
     udelay(1000000);
 #ifdef YP4_DEV
     dev_log("power off: still on 1 s after PMU 0x21 |= 3");
-#endif
+    for (;;)
+        ;
+#else
     system_reboot();
+#endif
 }

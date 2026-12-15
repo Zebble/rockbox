@@ -681,7 +681,10 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
   (PMU 0x13 bits 1:0 and 0x14 bit 0 clear), then PMU 0x20 |= 0x80.
 - MEASURED 2026-12-15: power-off = PMU 0x24 bits 1:0 = 0 (power-on hold 1000 ms, as stock),
   then PMU 0x21 |= 3 (power-yp4.c). The screen goes dark, USB drops; ANY key (ladder keys too,
-  not only the PMU key) starts a fresh boot. PMU reasons after a reset-pin boot: power-on
+  not only the PMU key) starts a fresh boot. Confirmed a real power-off, not the backlight
+  timing out or a reboot: with the backlight forced on and a "STILL ON" notice drawn just
+  before the write, and the code stopping there instead of rebooting, the screen went dark at
+  once and USB dropped with no new device (no bootloader USB mode). PMU reasons after a reset-pin boot: power-on
   0x27/0x28 = 20 00, power-off 0x29/0x2d = 07 00 (meanings unknown; logged at boot).
 - Watchdog, MEASURED 2026-12-15 (dev-yp4.c wdt=measureN[f|a|e|r], config 0x2004 with IRQ 0
   masked, so it only pends): AON+0x84 = 0x8000 (32768: LIKELY the 32.768 kHz slow clock),

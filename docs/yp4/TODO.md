@@ -119,10 +119,12 @@
       (power-yp4.c; wall charger MEASURED steady, 2026-12-15)
 - [ ] Battery curves: log a YP4 discharge and charge run (the YP3's curves are a GUESS), then
       allow the low-battery shutdown (NO_LOW_BATTERY_SHUTDOWN) and check mV against a meter
-- [ ] PC port: VBUS fades (0x2A 0x4C -> 0x48 -> 0x08) seconds after the charger goes on, in
-      dev runs and on a normal boot, so charging cycles and power-off is allowed with the cable
-      in (a wall charger is steady). Port current limit (try a lower 0x16), the host's port
-      power, or the PMU's input settings?
+- [ ] PC port, intermittent: VBUS fades (0x2A 0x4C -> 0x48 -> 0x08) seconds after the
+      charger goes on, in dev runs and on a normal boot, so charging cycles and power-off is
+      allowed with the cable in (a wall charger is steady). Not reproduced 2026-12-15 with the
+      charger already on at boot (0x17 = 0x14), at 50 mA (ichg=89) or 150 mA, 45 s each; most
+      fades followed the charger turning on from off (one did not fade). Next: a run that
+      turns the charger off at boot, then on, at both currents
 - [x] Long centre press: no release event after 0.94 s; the level (0x2A bit 1) ends it, and
       power_off() is safe from the tick (the hang + "Incorrect CPU mode" panic, 2026-12-15)
 - [ ] Watchdog: the odd codes pend at once after the +0x04 clear; time codes 5-15 with interrupts

@@ -13,6 +13,7 @@
 #include "devlog.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "lcd.h"
 #include "font.h"
 #include "backlight-target.h"
@@ -112,7 +113,15 @@ static void charger_init(void)
         yp4_pmu_write(PMU_CHARGE_CFG,
                       (v & ~PMU_CHARGE_CFG_MASK) | PMU_CHARGE_CFG_STOCK);
     yp4_pmu_write(PMU_TERM_CURRENT, 0x84u);
-    yp4_pmu_write(PMU_CHARGE_CURRENT, 0x9du);
+    uint8_t ichg = 0x9du;
+#ifdef YP4_DEV
+    /* ichg=<hex>: another PMU 0x16 (bit 7: 5 mA steps, else 2 mA) */
+    char cfg[8];
+    if (dev_config("ichg", cfg, sizeof cfg))
+        ichg = (uint8_t)strtoul(cfg, NULL, 16);
+    dev_log("charge current 0x16 = %02x", ichg);
+#endif
+    yp4_pmu_write(PMU_CHARGE_CURRENT, ichg);
 
     if (yp4_pmu_read(PMU_STATUS, &v))
         power_present = v & PMU_VBUS_PRESENT;

@@ -63,6 +63,8 @@
 #include "core_alloc.h"
 #include "buffering.h"
 #include "lcd.h"
+#include "splash.h"
+#include "load_code.h"
 #include "storage.h"
 #include "metadata.h"
 #include "pcm.h"
@@ -1995,10 +1997,55 @@ void dev_settings_loaded(void)
 #endif
 }
 
+#ifdef HAVE_EXACT_MODULE_API
+/* The card's codecs from another build (a config change that touches the
+ * module API changes MODULE_BUILD_ID) are all refused and every track
+ * skips: say so at boot */
+static void check_card_codecs(void)
+{
+    DIR *dir = opendir(CODECS_DIR);
+    if (!dir)
+        return;
+    int total = 0, stale = 0;
+    unsigned long other = 0;
+    struct dirent *e;
+    while ((e = readdir(dir))) {
+        size_t n = strlen(e->d_name);
+        if (n < 7 || strcmp(e->d_name + n - 6, ".codec"))
+            continue;
+        char path[MAX_PATH];
+        snprintf(path, sizeof path, CODECS_DIR "/%s", e->d_name);
+        struct lc_header hdr;
+        int fd = open(path, O_RDONLY);
+        if (fd < 0)
+            continue;
+        bool ok = read(fd, &hdr, sizeof hdr) == (ssize_t)sizeof hdr;
+        close(fd);
+        total++;
+        if (ok && hdr.build_id != MODULE_BUILD_ID) {
+            stale++;
+            other = hdr.build_id;
+        }
+    }
+    closedir(dir);
+    if (!stale)
+        dev_log("codecs: %d on the card, build %08lx", total, MODULE_BUILD_ID);
+    else {
+        dev_log("codecs: %d of %d on the card are build %08lx, core %08lx: "
+                "copy this build's codecs", stale, total, other, MODULE_BUILD_ID);
+        splashf(4 * HZ, "%d of %d codecs on the card are from another build",
+                stale, total);
+    }
+}
+#endif
+
 void dev_boot(void)
 {
     char v[256], *save;
     dev_target_boot();
+#ifdef HAVE_EXACT_MODULE_API
+    check_card_codecs();
+#endif
     if (dev_config("ls", v, sizeof v))
         for (char *d = strtok_r(v, ",", &save); d; d = strtok_r(NULL, ",", &save))
             list_dir(d);

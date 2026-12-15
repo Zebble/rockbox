@@ -113,8 +113,14 @@
       on USB or battery; panics, faults and power_off reboot into it when no host started the run
 - [x] Power-off: PMU 0x21 |= 3 (any key boots it again; measured 2026-12-15); hold centre
       ~2.5 s to shut down, power-off waits for the key's release
-- [ ] Power-off with USB in: VBUS starts the player again within seconds. Detect VBUS
-      (charger_inserted), then refuse power-off or show a charging screen, as other targets do
+- [x] Power-off with USB in: VBUS starts the player again within seconds, so with VBUS
+      detected (CHARGING_MONITOR) Rockbox refuses power-off while USB power is in (2026-12-15)
+- [x] Battery voltage (PMU one-shot) and charging on USB power, off at full / 4250 mV
+      (power-yp4.c; wall charger MEASURED steady, 2026-12-15)
+- [ ] Battery curves: log a YP4 discharge and charge run (the YP3's curves are a GUESS), then
+      allow the low-battery shutdown (NO_LOW_BATTERY_SHUTDOWN) and check mV against a meter
+- [ ] Charging on a PC port: the port loses power once Rockbox leaves USB; needs a USB device
+      driver (stay enumerated) or a charge-only mode
 - [ ] Watchdog: the odd codes pend at once after the +0x04 clear; time codes 5-15 with interrupts
       on (the 20 s, interrupts-off run reset the chip); then arm it fed from the tick, config 0x2001
       for release, IRQ 0 (0x2004) returning to the host in dev runs

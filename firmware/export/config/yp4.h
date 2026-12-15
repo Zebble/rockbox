@@ -128,10 +128,13 @@
 #define CONFIG_STORAGE STORAGE_SD
 #define HAVE_FLASH_STORAGE
 
-#define CONFIG_BATTERY_MEASURE 0
-/* No battery reading yet: never shut down for a low cell. */
+/* Battery and charger through the PMU (power-yp4.c). The level curve is
+ * a GUESS, so no low-battery shutdown yet. With CHARGING_MONITOR,
+ * Rockbox refuses to power off while USB power is present (USB power
+ * starts the player again, MEASURED). */
+#define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 #define NO_LOW_BATTERY_SHUTDOWN
-#define CONFIG_CHARGING 0
+#define CONFIG_CHARGING CHARGING_MONITOR
 #define BATTERY_CAPACITY_DEFAULT 300    /* GUESS */
 #define BATTERY_CAPACITY_MIN     300
 #define BATTERY_CAPACITY_MAX     300

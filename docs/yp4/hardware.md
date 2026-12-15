@@ -375,6 +375,19 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   battery full, 3 vbus in, 4 vbus out, 7 vbus mid in, 6 vbus mid out; 0x4A
   bit 0 vbus undervoltage; 0x31 bits 4-6 power key. Masks (inverted): 0x19
   for 0x30, 0x1A for 0x31, 0x4B for 0x4A. (0xcb5a80, 0xcb5a20)
+- **Corrections, 2026-12-15 (re-yp4 power-facts.md)**: 0x14 bits 6:5 are "r_vil" (4000/4250/
+  4600/4800 mV, stock 4250; LIKELY the VBUS input DPM limit), not the charge voltage. 0x15:
+  stock computes 0x84 (0x87 seen on the device). Stock masks "vbus mid in/out" and vbusuv and
+  never acts on them; it switches the charger only on the vbus in/out events (no delay, no
+  other register), off at battery full, and on again from a 2 s timer when VBUS is in and the
+  battery <= 4151 mV. Stock's first PMU write at boot: 0x03 bits 4:3 = 1 (4150/4400/4750/4900
+  mV scale, meaning a GUESS); MEASURED 0x03 = 0x14 before (field 2), no effect on VBUS.
+- MEASURED 2026-12-15 (power-yp4.c, VBUS = 0x2A bit 2 polled with each battery sample): on a
+  wall charger USB power reads in and charging stays on, steady; unplugged it reads out. On a
+  PC port, once Rockbox runs (the player leaves USB) 0x2A fades 0x4C -> 0x48 (vbus mid, a
+  "vbus out" event) -> 0x08 ("vbus mid out") with the cable in, faster with the charger on:
+  LIKELY the host powering the port down (Linux port power control "auto"). Battery reads
+  4100-4160 mV here.
 - ROM never uses the PMU command interface; the bootloader writes only PMU
   0x00, 0x0A, 0x0D, 0x0F, 0x13, 0x14, 0x20, 0x21, 0x4D, 0x79. So in ROM USB
   mode the charger is however stock (or a PMU reset) left it, and nothing

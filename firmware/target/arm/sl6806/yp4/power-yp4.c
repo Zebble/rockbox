@@ -11,19 +11,184 @@
 #ifdef YP4_DEV
 #include "dev-yp4.h"
 #include "devlog.h"
+#include <stdio.h>
 #include "lcd.h"
 #include "font.h"
 #include "backlight-target.h"
 #endif
 
-/* No battery reading yet (CONFIG_BATTERY_MEASURE 0): placeholder curve for
- * a 1-cell Li-ion, GUESS, until the battery ADC is measured. */
+/* Battery levels: a GUESS for a 1-cell Li-ion (the YP3's curves, a
+ * different cell) until YP4 discharge and charge runs are logged. */
 unsigned short battery_level_disksafe = 3400;
 unsigned short battery_level_shutoff = 3300;
 unsigned short percent_to_volt_discharge[11] =
 {
     3300, 3550, 3650, 3720, 3770, 3810, 3860, 3920, 3990, 4080, 4180
 };
+unsigned short percent_to_volt_charge[11] =
+{
+    3650, 3742, 3877, 3940, 3983, 4011, 4068, 4125, 4153, 4181, 4224
+};
+
+/* PMU power registers (hardware.md, Power; MEASURED where marked) */
+#define PMU_CHARGE_CFG      0x14    /* bits 6:1 stock 0x34; bit 0 boot reason */
+#define PMU_CHARGE_CFG_MASK 0x7eu
+#define PMU_CHARGE_CFG_STOCK 0x34u  /* r_vil 4250 mV (LIKELY input DPM), 3300 mV */
+#define PMU_TERM_CURRENT    0x15    /* stock 0x84 (LIKELY 10 mA) */
+#define PMU_CHARGE_CURRENT  0x16    /* stock 0x9d = 150 mA */
+#define PMU_CHARGER         0x17
+#define PMU_CHARGER_ON      0x04u   /* MEASURED */
+#define PMU_EVENTS          0x30    /* write back to clear */
+#define PMU_EV_SAMPLE_DONE  0x01u   /* MEASURED */
+#define PMU_EV_FULL         0x02u   /* battery full */
+#define PMU_VBUS_STATUS     0x2a
+#define PMU_VBUS_PRESENT    0x04u   /* MEASURED */
+#define PMU_BATTERY         0x2e    /* bits 6:0 */
+#define PMU_BATTERY_MASK    0x7fu
+#define PMU_SAMPLE          0x47
+#define PMU_SAMPLE_START    0x01u
+#define PMU_SAMPLE_READ     0x10u
+
+/* mV = 2800 + 14.173 * raw (not checked against a meter) */
+#define BATTERY_MV_BASE     2800
+#define BATTERY_UV_PER_STEP 14173
+#define BATTERY_MV_INITIAL  3800    /* until the first reading */
+#define SAMPLE_POLLS        50      /* 1 ms apart (MEASURED: done at once) */
+
+/* Charging: on while USB power is present (0x2a bit 2, read at each
+ * battery sample; stock acts on the vbus in/out events instead, and
+ * ignores "vbus mid"), off at the full event, and a voltage net as on the
+ * YP3. On a wall charger: steady (MEASURED). A PC port that Linux powers
+ * down once the player leaves USB fades to "out". */
+#define CHARGE_STOP_MV      4250
+#define CHARGE_RESUME_MV    4100
+
+static bool power_present, charge_enabled;
+
+unsigned int power_input_status(void)
+{
+    return power_present ? POWER_INPUT_USB_CHARGER : POWER_INPUT_NONE;
+}
+
+bool charging_state(void)
+{
+    return power_present && charge_enabled;
+}
+
+static bool pmu_lock_wait(void)
+{
+    for (int i = 0; i < 50; i++) {
+        if (yp4_pmu_try_lock())
+            return true;
+        sleep(1);
+    }
+    return false;
+}
+
+/* Stock's charger settings at its PMU init, written again here: after a
+ * power-off nothing else sets them. 0x14 keeps bit 0 (boot reason). */
+static void charger_init(void)
+{
+    uint8_t v;
+    if (!pmu_lock_wait())
+        return;
+#ifdef YP4_DEV
+    static const uint8_t regs[] = { 0x03, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1c, 0x2a, 0x30, 0x4a };
+    char line[80];
+    int n = 0;
+    for (unsigned i = 0; i < sizeof regs; i++) {
+        uint8_t r = 0xee;
+        yp4_pmu_read(regs[i], &r);
+        n += snprintf(line + n, sizeof line - n, " %02x=%02x", regs[i], r);
+    }
+    dev_log("pmu at boot:%s", line);
+#endif
+    /* Stock's first PMU write at boot (power-facts Q3): 0x03 bits 4:3 = 1,
+     * on a 4150/4400/4750/4900 mV scale (4400; meaning a GUESS; MEASURED
+     * 0x14 before, and no change to VBUS detection) */
+    if (yp4_pmu_read(0x03, &v))
+        yp4_pmu_write(0x03, (v & ~0x18u) | 0x08u);
+    if (yp4_pmu_read(PMU_CHARGE_CFG, &v))
+        yp4_pmu_write(PMU_CHARGE_CFG,
+                      (v & ~PMU_CHARGE_CFG_MASK) | PMU_CHARGE_CFG_STOCK);
+    yp4_pmu_write(PMU_TERM_CURRENT, 0x84u);
+    yp4_pmu_write(PMU_CHARGE_CURRENT, 0x9du);
+
+    if (yp4_pmu_read(PMU_VBUS_STATUS, &v))
+        power_present = v & PMU_VBUS_PRESENT;
+    yp4_pmu_unlock();
+}
+
+/* The lock held */
+static void charge_guard(int mv, bool full, uint8_t events)
+{
+    static bool stopped;            /* full: wait for RESUME_MV */
+    static int logged = -1;
+    uint8_t v = 0;
+    bool ok = yp4_pmu_read(PMU_VBUS_STATUS, &v);
+    if (ok)
+        power_present = v & PMU_VBUS_PRESENT;
+#ifdef YP4_DEV
+    if (logged != power_present || events) {
+        uint8_t c = 0, e = 0;
+        yp4_pmu_read(PMU_CHARGER, &c);
+        yp4_pmu_read(PMU_EVENTS, &e);
+        dev_log("battery %d mV, USB power %s (0x2a %02x%s, 0x17 %02x, 0x30 %02x, events %02x)",
+                mv, power_present ? "in" : "out", v, ok ? "" : " read failed", c, e,
+                events);
+        logged = power_present;
+    }
+#else
+    (void)logged;
+#endif
+    if (!yp4_pmu_read(PMU_CHARGER, &v))
+        return;
+    if (full || mv >= CHARGE_STOP_MV)
+        stopped = true;
+    else if (!power_present || mv < CHARGE_RESUME_MV)
+        stopped = false;
+    bool want = power_present && !stopped;
+    if (want != (bool)(v & PMU_CHARGER_ON)) {
+        v = want ? (v | PMU_CHARGER_ON) : (v & ~PMU_CHARGER_ON);
+        if (!yp4_pmu_write(PMU_CHARGER, v))
+            return;
+#ifdef YP4_DEV
+        dev_log("charging %s at %d mV%s", want ? "on" : "off", mv,
+                full ? " (full event)" : "");
+#endif
+    }
+    charge_enabled = want;
+}
+
+/* Stock's one-shot (MEASURED): 0x47 = 1, wait for 0x30 bit 0, 0x47 = 0x11,
+ * read 0x2e, 0x47 = 0, write the events back to clear them. */
+int _battery_voltage(void)
+{
+    static int last_mv = BATTERY_MV_INITIAL;
+    uint8_t ev = 0, raw;
+    bool done = false;
+
+    if (!pmu_lock_wait())
+        return last_mv;
+    if (yp4_pmu_write(PMU_SAMPLE, PMU_SAMPLE_START)) {
+        for (int i = 0; i < SAMPLE_POLLS && !done; i++) {
+            if (yp4_pmu_read(PMU_EVENTS, &ev) && (ev & PMU_EV_SAMPLE_DONE))
+                done = true;
+            else
+                udelay(1000);
+        }
+        if (done && yp4_pmu_write(PMU_SAMPLE, PMU_SAMPLE_START | PMU_SAMPLE_READ)
+            && yp4_pmu_read(PMU_BATTERY, &raw))
+            last_mv = BATTERY_MV_BASE +
+                      (raw & PMU_BATTERY_MASK) * BATTERY_UV_PER_STEP / 1000;
+        yp4_pmu_write(PMU_SAMPLE, 0);
+        if (ev)
+            yp4_pmu_write(PMU_EVENTS, ev);
+    }
+    charge_guard(last_mv, ev & PMU_EV_FULL, ev & ~PMU_EV_SAMPLE_DONE);
+    yp4_pmu_unlock();
+    return last_mv;
+}
 
 /* PMU power-on reasons 0x27/0x28 and power-off reasons 0x29/0x2d (stock
  * prints them at boot and writes 0x29 back, LIKELY write-1-to-clear; bit
@@ -46,6 +211,7 @@ static void log_power_reasons(void)
 void power_init(void)
 {
     log_power_reasons();
+    charger_init();
 #if defined(YP4_DEV) && !defined(BOOTLOADER)
     /* the first target hook after kernel_init() that may start a thread */
     yp4_dev_start_watch();

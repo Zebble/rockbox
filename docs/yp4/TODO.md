@@ -111,7 +111,10 @@
 - [x] SRAM cache block at 0x30000800 (xip-facts Q9): a read cache, on at reset (2026-12-15)
 - [x] Boot without USB (2026-12-14): the stock bootloader starts Rockbox from the FIRM slot,
       on USB or battery; panics, faults and power_off reboot into it when no host started the run
-- [x] Power-off: PMU 0x21 |= 3 (any key boots it again; measured 2026-12-15)
+- [x] Power-off: PMU 0x21 |= 3 (any key boots it again; measured 2026-12-15); hold centre
+      ~2.5 s to shut down, power-off waits for the key's release
+- [ ] Power-off with USB in: VBUS starts the player again within seconds. Detect VBUS
+      (charger_inserted), then refuse power-off or show a charging screen, as other targets do
 - [ ] Watchdog: the odd codes pend at once after the +0x04 clear; time codes 5-15 with interrupts
       on (the 20 s, interrupts-off run reset the chip); then arm it fed from the tick, config 0x2001
       for release, IRQ 0 (0x2004) returning to the host in dev runs

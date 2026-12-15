@@ -686,6 +686,12 @@ Analyst notes (dirty side): scratchpad lcd/ (not in any repo).
   before the write, and the code stopping there instead of rebooting, the screen went dark at
   once and USB dropped with no new device (no bootloader USB mode). PMU reasons after a reset-pin boot: power-on
   0x27/0x28 = 20 00, power-off 0x29/0x2d = 07 00 (meanings unknown; logged at boot).
+- MEASURED 2026-12-15, power-on triggers after that power-off: USB power (VBUS) starts the
+  player within seconds, whether present at the power-off or plugged in later; on battery it
+  stays off (30 s watched). The PMU key held through the power-off also starts it, on
+  release, so power_off() waits for the key's release first. The PMU's own long press
+  (5-7 s held) cuts power and starts again on release, a hard reset; Rockbox's hold-to-shut-
+  down (HAVE_SW_POWEROFF, ~2.5 s) acts first. Hold, release, dark, stays dark: confirmed.
 - Watchdog, MEASURED 2026-12-15 (dev-yp4.c wdt=measureN[f|a|e|r], config 0x2004 with IRQ 0
   masked, so it only pends): AON+0x84 = 0x8000 (32768: LIKELY the 32.768 kHz slow clock),
   +0x88 = 0, CAL = 0x00800000. Once expired it stays expired, through stop, feed, enable off/on,

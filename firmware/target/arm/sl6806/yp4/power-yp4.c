@@ -6,6 +6,8 @@
 #include "system.h"
 #include "powermgmt.h"
 #include "pmu-yp4.h"
+#include "button.h"
+#include "kernel.h"
 #ifdef YP4_DEV
 #include "dev-yp4.h"
 #include "devlog.h"
@@ -94,6 +96,14 @@ void power_off(void)
     lcd_update();
     backlight_hw_on();
 #endif
+    /* The power key still held when power goes counts as a power-on press
+     * (MEASURED: held through the power-off, the player booted again on
+     * release), so wait for its release, as stock does; give up after
+     * 10 s. button_status() is the tick's last scan, so interrupts stay
+     * on until then. */
+    for (int i = 0; i < 10 * HZ / 20 && (button_status() & BUTTON_SELECT); i++)
+        sleep(HZ / 20);
+    sleep(HZ / 10);
     disable_irq();
     pmu_update(0x24, 3u, 0);
     pmu_update(0x21, 0, 3u);

@@ -115,6 +115,11 @@
 /* Backlight: pad 1.3, on when high; PWM later (hardware.md, Panel). */
 #define HAVE_BACKLIGHT
 
+/* Hold centre (the PMU power key, POWEROFF_BUTTON) ~2.5 s to shut down:
+ * the PMU's own long press (MEASURED 5-7 s) cuts power and starts again
+ * on release, so Rockbox must act first. */
+#define HAVE_SW_POWEROFF
+
 /* No audio driver yet: a placeholder volume range, software volume. */
 #define HAVE_DUMMY_CODEC
 #define HAVE_SW_VOLUME_CONTROL

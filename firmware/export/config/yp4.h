@@ -22,6 +22,7 @@
 /* The shared Bluetooth driver (sl6801/yp3/bt-ctrl, bt-hci) on the SL6806
  * ROM controller, without the host stack yet: dev test bt=version */
 #define YP4_BT_DRIVER
+#define HAVE_BLUETOOTH_DRV_CAL      /* bt-rf can reuse a stored calibration */
 #endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
 #define CPU_FREQ 64000000

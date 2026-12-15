@@ -25,8 +25,7 @@
 #include "crc32.h"
 #include "bt_drv.h"
 #include "bt-yp3.h"
-#include "dev-yp3.h"
-#include "mmio-sl6801.h"
+#include "bt-target.h"
 #ifdef YP3_DEV
 #include <stdio.h>
 #include "core_alloc.h"
@@ -51,7 +50,7 @@
  * same id and the old record's status bit 0 cleared. The CRC is CRC-32
  * without inversion over name, value, then the header with its CRC bytes
  * as 0xff. */
-#define PSMP_BASE           0x00dfc000  /* XIP view of flash 0x1fc000 */
+#define PSMP_BASE           BT_PSMP_BASE    /* XIP view (bt-target.h) */
 #define PSMP_SIZE           0x4000
 #define PSMP_HEADER         12
 #define PSMP_MAGIC0         0x55        /* header byte 0 */
@@ -63,10 +62,10 @@
 #define PSMP_NAME_LEN       11
 #define PSMP_STATUS_VALID   0x01
 
-/* ---- PMU port 0x90 (power-sequencer block, sl6801.h PMU_BASE) ----
+/* ---- PMU port 0x90 (power-sequencer block; bt-target.h) ----
  * [11:4] takes the PSMP setting "freq_drift". From the name, a crystal
  * trim (unconfirmed). */
-#define PMU_XTAL            (PMU_BASE + 0x90)
+#define PMU_XTAL            BT_PMU_XTAL
 
 /* ---- Exchange memory, used as sample RAM ---- */
 #define EM_BASE             BT_EM_BASE
@@ -1195,7 +1194,7 @@ static bool rf_apply(const struct rf_cal *c, uint32_t freq_drift)
     REG(RF_BASE + 0x2f0) = 0x0022c3e8;
     REG(RF_BASE + 0x270) = 0x9a805e1b;
     REG(RF_BASE + 0x274) = 0x00f00341;
-    REG(RF_BASE + 0x280) = 0x0eede000;
+    REG(RF_BASE + 0x280) = BT_RF_280;           /* differs by chip */
     REG(RF_BASE + 0x20c) = 0x18601111;
     rf_set(RF_BASE + 0x290, 0x3f3f00, 0x393f00);
     REG(RF_BASE + 0x21c) = 0x000cb88a;

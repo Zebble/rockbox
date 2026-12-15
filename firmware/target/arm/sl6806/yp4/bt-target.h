@@ -18,6 +18,28 @@
 #define REG8(a)  (*(volatile uint8_t *)(uintptr_t)(a))
 #define SL6801_COUNTER_LO       SL6806_COUNTER_LO
 
+/* ---- Radio (re-yp4 bt-rf-diff: same block, tables and sequence) ---- */
+#define BT_PSMP_BASE    0x00ffc000      /* stock settings store, XIP view */
+#define BT_PMU_XTAL     0x400f7090      /* [11:4] freq_drift */
+#define BT_RF_280       0x0f0ea000u     /* RF 0x280 (stock SL6806 value) */
+
+/* Clock unit: the same register layout as the SL6801 (clock-facts) */
+#define CLK_ROOT                0x40080030
+#define CLK_ROOT_CLK29          (1u << 4)
+#define CLK_GATE_ACK(id)        (0x40080060u + 4 * ((id) / 32))
+#define CLK_GATE_REQ(id)        (0x40080070u + 4 * ((id) / 32))
+#define CLK_GATE_BIT(id)        (1u << ((id) % 32))
+#define CLK_GATE_ID_BT          0x22
+#define CLK_GATE_ID_TRIM        0x58
+#define CLK_SEL_1B              0x400800dc
+#define CLK_SEL_1D              0x400800e8
+#define CLK_SEL_ENABLE          (1u << 0)
+#define TRIM_BASE               0x40099000u
+#define TRIM_WORD_24            (TRIM_BASE + 0x24u)
+#define TRIM_WORD_2C            (TRIM_BASE + 0x2cu)
+bool sl6801_clock_gate_enable(unsigned id);
+void sl6801_clock_gate_disable(unsigned id);
+
 /* ---- Bluetooth core, exchange memory, RF (bt-facts Q4; as SL6801) ---- */
 #define RF_BASE                 0x40010000
 #define BT_CORE_CTRL            0x40020000

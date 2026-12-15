@@ -83,8 +83,9 @@ static inline __attribute__((always_inline)) bool set_qe(void)
 __attribute__((section(".icode.flash_fast")))
 void sl6806_flash_fast(void)
 {
-    /* the window serves only the first 128 KiB until this is set */
-    REG(SL6806_SFC_TIMING) = 0x30;
+    /* the window's size: 128 KiB << [6:4] (ROM 0: 128 KiB, the stock
+     * bootloader's 0x30: 1 MiB, stock firmware's 0x50: all 4 MiB) */
+    REG(SL6806_SFC_TIMING) = SL6806_SFC_WINDOW_4M;
     /* pads 0.0-0.5 to the controller: IO2/IO3 are on 0.4/0.5 */
     REG(SL6806_GPIO_MUX(SL6806_GPIO_BANK0, 0)) =
         (REG(SL6806_GPIO_MUX(SL6806_GPIO_BANK0, 0)) & 0xff000000u) | 0x00222222u;

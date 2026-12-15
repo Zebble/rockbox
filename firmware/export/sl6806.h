@@ -48,8 +48,9 @@
 #define SL6806_SFC_WINDOW_ON (1u << 25)
 #define SL6806_SFC_READ_QUAD 0x00a6bdebu /* 0xeb, 4 lines, 6 dummy cycles */
 #define SL6806_SFC_READ_SINGLE 0x00a09503u /* 0x03, 1 line: the ROM init's */
-#define SL6806_SFC_TIMING  0x30000024   /* 0x30: window serves all 4 MiB
-                                           (meaning unknown, measured) */
+#define SL6806_SFC_TIMING  0x30000024   /* [6:4]: window = 128 KiB << n */
+#define SL6806_SFC_WINDOW_4M 0x50       /* stock firmware's; 0x30 = 1 MiB
+                                           (measured) */
 #define SL6806_CLK_SFC     0x400800a0   /* bit 0 on, [5:4] source, [11:8] divider - 1 */
 #define SL6806_CLK_SFC_ON  (1u << 0)
 #define SL6806_CLK_SFC_SRC (3u << 4)

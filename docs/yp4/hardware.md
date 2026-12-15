@@ -424,6 +424,10 @@ section match the SL6801's; the data path does not.
   14 cycles per sample at 64 MHz.
 - On at reset (crt0, after the quad setup); off again before returning to the ROM, whose flash writes
   then run uncached. Writing the slot and running the new image afterwards works (measured).
+- Window size: SFC+0x24 bits 6:4, 128 KiB << n. ROM init 0 (128 KiB), stock bootloader 0x30 (1 MiB),
+  stock firmware 0x50 (4 MiB). MEASURED 2026-12-15: at 0x30 every read from flash 0x100000 up returns
+  0xff (the flash itself verified intact by sector CRC); at 0x50 all of it matches the dump; the read
+  cache makes no difference. Start-up writes 0x50.
 
 ## Bluetooth (clean-room analysts + measured, 2026-12-15)
 - Stock runs its own software BR/EDR + BLE controller inside FIRM on CPU0; "BT v1.0.1" is its host
@@ -440,12 +444,15 @@ section match the SL6801's; the data path does not.
   or mirroring, after the BT clocks are on (gate 0x22, clock 0x29, selector 0x1d). The ROM
   controller's layout needs up to 0x4003640c (0x400369d0 with its LE part): it fits. (measured,
   dev-yp4.c `xmem=probe`)
-- The ROM controller runs on the YP4 through the shared YP3 driver (sl6801/yp3/bt-ctrl, bt-hci;
-  addresses through BT_ROM()/BT_RAM(), sl6806/yp4/bt-target.h + bt-yp4.c), clocks only, no RF yet:
-  HCI_Reset, Read_Local_Version (HCI 6, rev 0x270f, LMP 6: the identity the driver sets),
-  Read_BD_ADDR (zero: none programmed yet) and Read_Buffer_Size (ACL 1021 x 9, SCO 255 x 4) all
-  answer with status 0; start-up 1.8 ms; NVIC line 56 idle beforehand and works as the scheduler
-  line. (measured 2026-12-15, dev-yp4.c `bt=version`)
+- The ROM controller and the radio run on the YP4 through the shared YP3 driver (sl6801/yp3/bt-ctrl,
+  bt-hci, bt-rf; addresses through BT_ROM()/BT_RAM(), chip values in sl6806/yp4/bt-target.h, glue in
+  bt-yp4.c). The radio differs from the YP3's in three values only (analyst, re-yp4 bt-rf-diff): PSMP
+  at 0xffc000, freq_drift into 0x400f7090 [11:4], RF 0x280 = 0x0f0ea000. Measured 2026-12-15
+  (dev-yp4.c `bt=version`): bring-up with full calibration 4.8 s; AHB 32 MHz so the RF timebase
+  0x01100000 is right; PSMP walks, bt_addr (6 bytes) and freq_drift (2) found and programmed;
+  HCI_Reset, Read_Local_Version (HCI 6, rev 0x270f, LMP 6), Read_BD_ADDR (set) and Read_Buffer_Size
+  (ACL 1021 x 9, SCO 255 x 4) answer with status 0; NVIC line 56 idle beforehand and works as the
+  scheduler line. Not yet checked: that it transmits (a peer's inquiry or page).
 - Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
   in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
   CPU ceiling 192 MHz at 1080 mV. (analyst)

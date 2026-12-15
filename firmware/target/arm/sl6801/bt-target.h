@@ -9,4 +9,8 @@
 #include "irq-yp3.h"
 #include "mmio-sl6801.h"
 #include "dev-yp3.h"
+
+#define BT_PSMP_BASE    0x00dfc000      /* stock settings store, XIP view */
+#define BT_PMU_XTAL     (PMU_BASE + 0x90)   /* [11:4] freq_drift */
+#define BT_RF_280       0x0eede000u     /* RF 0x280 in the digital set-up */
 #endif

@@ -61,8 +61,10 @@
 - [x] EM large enough for the ROM controller (measured >= 32 KiB, 2026-12-15)
 - [x] Shared driver on the SL6806 ROM controller (2026-12-15): BT_ROM()/BT_RAM() region macros
       (YP3 objects byte-identical), bt-target.h per chip, IRQ 26 + line 56 trampolines. HCI answers
-- [ ] Radio: port bt-rf (RF tables, calibration) after comparing its static values with SL6806 stock
-- [ ] Settings store for the SL6806 (PSMP at 0xffc000; freq_drift is 2 bytes there): bt_addr, freq_drift
+- [x] Radio: shared bt-rf, three SL6806 values (2026-12-15); calibration 4.8 s; PSMP read (the flash
+      window was 1 MiB: SFC+0x24 now 0x50)
+- [ ] Radio on air: inquiry/page from a PC adapter (arb bt-peer), then compare link quality with the
+      stock I/Q choice (bt-rf-diff Q4) and TX power index (YP3 0x12 vs stock 0x18)
 - [ ] Host stack (HAVE_BLUETOOTH): memory budget on 1 MiB, then pairing and A2DP/SBC
 - [ ] Unmatched on the SL6806: the FEC-refusal and slave encryption-pause link patches (handlers
       not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)

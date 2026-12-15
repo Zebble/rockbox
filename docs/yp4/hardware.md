@@ -457,8 +457,20 @@ section match the SL6801's; the data path does not.
   connections, PC BlueZ adapter at desk range): the PC's scan finds the name; `bluetoothctl connect`
   pages it, Connection_Complete status 0, Max_Slots_Change, then the PC's first L2CAP signalling
   (Information Request, Connection Request for SDP) arrives as ACL data; with no host to answer, the
-  PC disconnects (reason 0x13). The ROM calls a command-interface hook slot (id 0x80, from ROM
-  0x1c365) once per session, around the disconnect; the shared driver only logs it (not understood).
+  PC disconnects (reason 0x13).
+- Command-interface hook slots (analyst, re-yp4 bt-hook-facts): slot 0 is "ACL handle released" (r0 =
+  the handle, 0x80 | link), called on every link teardown after the ROM has queued
+  Disconnection_Complete and before its own clean-up; the return value is ignored. The stub (log
+  only) leaks nothing. Slots 3..7 are Host_Number_Of_Completed_Packets, Write_Voice_Setting,
+  Host_Buffer_Size, Set_Event_Filter, Set_Event_Mask (the stub logs Set_Event_Mask at start-up:
+  r0 = a pointer, from ROM 0x343d3); with the stub they report success and change nothing.
+- The generic host stack runs on it (HAVE_BLUETOOTH). A2DP to a PC (arb bt-peer pcsink, BlueZ,
+  NoInputNoOutput agent; dev-yp4.c `bt=a2dp btpeer=ADDR`), measured 2026-12-15: stack on in 90 ms
+  with a cached calibration (4.8 s without), connect + SSP pairing + AVDTP set-up 3.4 s, SBC 16
+  blocks 8 subbands joint stereo, bitpool raised 35 -> 51 as the link allowed, 5 frames per packet.
+  The PC's recording of a 1 kHz -20 dBFS tone: -23.0 dB RMS, 100% purity, 14 s, one 75 ms gap 0.5 s
+  in (the stream's start: 92 ms behind, then 0); median 1001.6 Hz (the tone is exact: the PC's
+  clock against ours, +0.16%, to look at).
 - Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
   in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
   CPU ceiling 192 MHz at 1080 mV. (analyst)

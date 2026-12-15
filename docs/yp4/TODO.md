@@ -66,8 +66,11 @@
 - [x] Radio on air (2026-12-15): found by a PC's inquiry, paged, ACL link up, L2CAP data received
 - [ ] Link quality: compare the stock I/Q choice (bt-rf-diff Q4) and TX power index (YP3 0x12 vs
       stock 0x18) once A2DP streams (arb bt pcsink / range runs)
-- [ ] ROM call to the command-interface hook (id 0x80, ROM 0x1c365): what it expects
-- [ ] Host stack (HAVE_BLUETOOTH): memory budget on 1 MiB, then pairing and A2DP/SBC
+- [x] ROM command-interface hook (re-yp4 bt-hook-facts): slot 0 = handle released, harmless
+- [x] Host stack (HAVE_BLUETOOTH, 2026-12-15): fits easily (heap ~370 KiB); pairing and A2DP/SBC
+      to a PC measured clean (one gap at the stream's start)
+- [ ] A2DP: a long run (arb bt pcsink, minutes) for gaps and the +0.16% rate; a real headset; the
+      Bluetooth menu by keys; music, not the tone
 - [ ] Unmatched on the SL6806: the FEC-refusal and slave encryption-pause link patches (handlers
       not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)
 - [ ] Tidy-up: move the shared bt-* files out of sl6801/yp3 and drop the yp3 names

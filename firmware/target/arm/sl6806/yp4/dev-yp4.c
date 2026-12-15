@@ -2,6 +2,11 @@
 /* YP4 dev build: the dev block (dev-yp4.h) holds the run config and the
  * log ring; the return to the host is sl6806_return_to_rom(). */
 #include "config.h"
+#ifdef HAVE_BLUETOOTH
+#include "bluetooth.h"
+#include "pcm_mixer.h"
+#include "pcm_sink.h"
+#endif
 #include "system.h"
 #include "kernel.h"
 #include "thread.h"
@@ -321,6 +326,55 @@ static void tone_play(int seconds)
     dev_log("tone: stopped");
 }
 
+#ifdef HAVE_BLUETOOTH
+/* Wait up to `seconds` for the stack's status to reach `want` */
+static bool bt_wait_status(enum bt_status want, int seconds)
+{
+    for (int i = 0; i < seconds * 10; i++) {
+        if (bt_status() >= want)
+            return true;
+        sleep(HZ / 10);
+    }
+    return false;
+}
+
+/* bt=a2dp with btpeer=ADDR (a sink, e.g. arb bt-peer pcsink): stack on,
+ * connect, the Bluetooth sink, the test tone for btsecs= s (default 20),
+ * then back to the built-in output and off. Logs states, no addresses. */
+static void bt_a2dp_test(void)
+{
+    char peer[BT_ADDR_STR], secs[8];
+    bt_addr_t addr;
+    if (!dev_config("btpeer", peer, sizeof peer) || !bt_addr_parse(peer, &addr)) {
+        dev_log("bt a2dp: btpeer=ADDR missing or bad");
+        return;
+    }
+    int seconds = dev_config("btsecs", secs, sizeof secs) ? atoi(secs) : 20;
+    long t = current_tick;
+    dev_log("bt a2dp: power on: %d", bt_power(true));
+    if (!bt_wait_status(BT_STATUS_ON, 20)) {
+        dev_log("bt a2dp: not on after 20 s (status %d)", bt_status());
+        return;
+    }
+    dev_log("bt a2dp: on after %ld ms", (current_tick - t) * 1000 / HZ);
+    t = current_tick;
+    dev_log("bt a2dp: connect: %d", bt_connect(&addr));
+    if (!bt_wait_status(BT_STATUS_CONNECTED, 40)) {
+        dev_log("bt a2dp: not connected after 40 s (status %d)", bt_status());
+    } else {
+        dev_log("bt a2dp: connected after %ld ms", (current_tick - t) * 1000 / HZ);
+        dev_log("bt a2dp: sink bt: %d", mixer_switch_sink(PCM_SINK_BT));
+        tone_play(seconds);
+        dev_log("bt a2dp: status %d at the end", bt_status());
+        dev_log("bt a2dp: sink builtin: %d", mixer_switch_sink(PCM_SINK_BUILTIN));
+        bt_disconnect();
+    }
+    sleep(HZ);
+    bt_power(false);
+    dev_log("bt a2dp: off");
+}
+#endif
+
 static void watch_thread(void)
 {
     char v[8];
@@ -364,12 +418,16 @@ static void watch_thread(void)
     if (dev_config("xip", v, sizeof v) && !strcmp(v, "bench"))
         xip_bench();
 
-#ifdef YP4_BT_DRIVER
+#ifdef HAVE_BLUETOOTH
     /* bt=version: the ROM controller answers HCI (bt-yp4.c) */
     if (dev_config("bt", v, sizeof v) && !strcmp(v, "version")) {
         extern void yp4_bt_dev_version(void);
         sleep(2 * HZ);
         yp4_bt_dev_version();
+    }
+    if (dev_config("bt", v, sizeof v) && !strcmp(v, "a2dp")) {
+        sleep(3 * HZ);
+        bt_a2dp_test();
     }
     if (dev_config("bt", v, sizeof v) && !strcmp(v, "scan")) {
         extern void yp4_bt_dev_scan(unsigned seconds);

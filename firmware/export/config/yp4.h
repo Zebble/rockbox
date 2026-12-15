@@ -19,10 +19,19 @@
 /* CPU time per thread and in WFI, for the run setting load= (dev-yp4.c;
  * core_sleep() in system-target.h) */
 #define HAVE_THREAD_CPU_ACCOUNTING
-/* The shared Bluetooth driver (sl6801/yp3/bt-ctrl, bt-hci) on the SL6806
- * ROM controller, without the host stack yet: dev test bt=version */
-#define YP4_BT_DRIVER
-#define HAVE_BLUETOOTH_DRV_CAL      /* bt-rf can reuse a stored calibration */
+#endif
+/* Bluetooth: the generic host stack (firmware/bluetooth/) on the boot
+ * ROM's controller, through the YP3's driver (sl6801/yp3/bt-*.c with
+ * sl6806/yp4/bt-target.h, bt-yp4.c). The heap (~370 KiB) holds it easily
+ * (the YP3's whole heap is ~120 KiB); the controller's own RAM is below
+ * our image (0x80129c..0x804548). Dev tests bt=version, bt=scan. */
+#define HAVE_BLUETOOTH
+#define BT_LOCAL_NAME "Rockbox YP4"     /* the controller keeps 32 bytes */
+/* Long-lived pinned blocks (Bluetooth's) go to the heap's top, so they do
+ * not split it when a short-lived block below is freed (core_alloc_top.h) */
+#define HAVE_CORE_ALLOC_TOP
+#ifndef SIMULATOR
+#define HAVE_BLUETOOTH_DRV_CAL      /* the RF calibration is reused */
 #endif
 /* The clock the boot ROM leaves (measured 64.0 MHz in ROM USB). */
 #define CPU_FREQ 64000000

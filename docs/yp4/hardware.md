@@ -384,10 +384,12 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   mV scale, meaning a GUESS); MEASURED 0x03 = 0x14 before (field 2), no effect on VBUS.
 - MEASURED 2026-12-15 (power-yp4.c, VBUS = 0x2A bit 2 polled with each battery sample): on a
   wall charger USB power reads in and charging stays on, steady; unplugged it reads out. On a
-  PC port, once Rockbox runs (the player leaves USB) 0x2A fades 0x4C -> 0x48 (vbus mid, a
-  "vbus out" event) -> 0x08 ("vbus mid out") with the cable in, faster with the charger on:
-  LIKELY the host powering the port down (Linux port power control "auto"). Battery reads
-  4100-4160 mV here.
+  PC port: a normal boot (reset pin, then plugged in; never on USB) charges steadily
+  (observed). Only in dev runs (started from download mode, then the player leaves USB) does
+  0x2A fade 0x4C -> 0x48 (vbus mid, a "vbus out" event) -> 0x08 ("vbus mid out") with the
+  cable in, faster with the charger on. Cause UNKNOWN: the host powering the port down after
+  the device disappears (Linux port power control "auto"), or the USB block state the dev run
+  leaves. Battery reads 4100-4160 mV here.
 - ROM never uses the PMU command interface; the bootloader writes only PMU
   0x00, 0x0A, 0x0D, 0x0F, 0x13, 0x14, 0x20, 0x21, 0x4D, 0x79. So in ROM USB
   mode the charger is however stock (or a PMU reset) left it, and nothing

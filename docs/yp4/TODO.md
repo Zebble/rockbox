@@ -119,8 +119,9 @@
       (power-yp4.c; wall charger MEASURED steady, 2026-12-15)
 - [ ] Battery curves: log a YP4 discharge and charge run (the YP3's curves are a GUESS), then
       allow the low-battery shutdown (NO_LOW_BATTERY_SHUTDOWN) and check mV against a meter
-- [ ] Charging on a PC port: the port loses power once Rockbox leaves USB; needs a USB device
-      driver (stay enumerated) or a charge-only mode
+- [ ] Dev runs: VBUS fades (0x2A 0x4C -> 0x48 -> 0x08) once the run leaves USB, so charging
+      cycles; a normal boot on the same PC port charges steadily. Host port power-down or the
+      USB block state the run leaves? (e.g. compare with the port's power control set to "on")
 - [ ] Watchdog: the odd codes pend at once after the +0x04 clear; time codes 5-15 with interrupts
       on (the 20 s, interrupts-off run reset the chip); then arm it fed from the tick, config 0x2001
       for release, IRQ 0 (0x2004) returning to the host in dev runs

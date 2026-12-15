@@ -9,7 +9,12 @@
 #define PMU_KEY_EVENTS     0x31     /* events, write back to clear */
 #define PMU_KEY_PRESS      0x40u    /* power key pressed (measured) */
 #define PMU_KEY_RELEASE    0x10u    /* power key released (measured) */
-#define PMU_KEY_ALL        0x70u    /* bits 6:4, the power key's */
+#define PMU_KEY_LONG       0x20u    /* held 0.94 s (measured) */
+#define PMU_KEY_LONGER     0x04u    /* held 1.92 s (measured) */
+#define PMU_KEY_ALL        0x7cu    /* bits 6:2: stock enables these (system-facts Q4) */
+/* After a long press no release event comes (measured): the key's level */
+#define PMU_STATUS         0x2a
+#define PMU_KEY_DOWN       0x02u    /* bit 1: the power key is down (measured) */
 
 /* One user at a time: the tick's scan skips its turn while a thread holds it */
 bool yp4_pmu_try_lock(void);

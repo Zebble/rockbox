@@ -13,6 +13,11 @@
 #ifdef YP4_DEV
 #include "dev-yp4.h"
 #include "devlog.h"
+#ifndef BOOTLOADER
+#include <string.h>
+#include "lcd.h"
+#include "font.h"
+#endif
 #endif
 
 
@@ -250,9 +255,43 @@ void system_reboot(void)
     yp4_reboot();
 }
 
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
+/* A run without the host: the log's last lines under the panic text, as
+ * the reset pin that gets the player back to the host clears the log */
+static void panic_show_log(void)
+{
+    static char buf[1024];
+    uint32_t head = dev_log_head();
+    uint32_t pos = head > sizeof buf - 1 ? head - (sizeof buf - 1) : 0;
+    size_t n = dev_log_read(&pos, buf, sizeof buf - 1);
+    buf[n] = '\0';
+    char *lines[16];
+    int count = 0;
+    for (char *p = buf, *line = buf; *p; p++) {
+        if (*p == '\n') {
+            *p = '\0';
+            if (line != buf || head <= sizeof buf - 1) {    /* skip a cut line */
+                if (count == 16)
+                    memmove(lines, lines + 1, 15 * sizeof *lines), count = 15;
+                lines[count++] = line;
+            }
+            line = p + 1;
+        }
+    }
+    lcd_setfont(FONT_SYSFIXED);
+    for (int i = 0; i < count; i++)
+        lcd_putsxy(0, 100 + i * 8, lines[i]);
+    lcd_update();
+}
+#endif
+
 void system_exception_wait(void)
 {
 #ifdef YP4_DEV
+#ifndef BOOTLOADER
+    if (!yp4_dev_from_host())
+        panic_show_log();
+#endif
     /* The panic stays on screen 10 s, then panicf() calls system_reboot():
      * back to the host, or a reboot when no host started us. (From an
      * interrupt handler the boot ROM's USB IRQ may not get in: then the

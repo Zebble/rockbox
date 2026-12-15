@@ -326,7 +326,11 @@ Measured with `arb yp4 adc` (ROM USB) and the bring-up image (button-yp4.c).
   0xD62-0xD9F. Channels 2 and 3 (pads 1.2, 1.1) unused (float ~0x550).
 - Centre of the d-pad = the PMU power key, not on the ADC. PMU 0x31 bit 6
   (0x40) = pressed, bit 4 (0x10) = released, write the bits back to clear.
-  MEASURED. A longer press in ROM USB reset or switched the player off
+  MEASURED. MEASURED 2026-12-15: a press held past 0.94 s gives 0x20 (long
+  press), at 1.92 s 0x04, and then NO release event; the key's level is PMU
+  0x2A bit 1 (set while down, clears on release, both holds). 0x3F changes
+  with the press time (LIKELY the PMU's press counter). Bits 6:2 are events
+  (stock enables 0x7c): clear them all, or 0x04 is read again every scan. A longer press in ROM USB reset or switched the player off
   (LIKELY the PMU's own long-press power-off; the player then needed M +
   plug in). Stock: long press 740 ms, repeat from 1000 ms every 260 ms.
 - GPIO detects, mux 0 with pull A=2 B=2 (pull-up), active low: pad 1.6 SD
@@ -384,12 +388,17 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   mV scale, meaning a GUESS); MEASURED 0x03 = 0x14 before (field 2), no effect on VBUS.
 - MEASURED 2026-12-15 (power-yp4.c, VBUS = 0x2A bit 2 polled with each battery sample): on a
   wall charger USB power reads in and charging stays on, steady; unplugged it reads out. On a
-  PC port: a normal boot (reset pin, then plugged in; never on USB) charges steadily
-  (observed). Only in dev runs (started from download mode, then the player leaves USB) does
-  0x2A fade 0x4C -> 0x48 (vbus mid, a "vbus out" event) -> 0x08 ("vbus mid out") with the
-  cable in, faster with the charger on. Cause UNKNOWN: the host powering the port down after
-  the device disappears (Linux port power control "auto"), or the USB block state the dev run
-  leaves. Battery reads 4100-4160 mV here.
+  PC port: 0x2A fades 0x4C -> 0x48 (vbus mid, a "vbus out" event) -> 0x08 ("vbus mid out")
+  with the cable in, seconds after the charger goes on, in dev runs AND on a normal boot
+  (MEASURED with the log on the panic screen; an earlier "charges steadily" was the first
+  seconds). Some runs stay "in". Cause UNKNOWN (port current limit, the host's port power,
+  the PMU's input settings). Battery reads 4100-4190 mV here.
+- MEASURED 2026-12-15, the hang and panic on a long centre press: with USB power faded to
+  "out", the hold powered off; the long press's release was never seen (above), so Rockbox's
+  safety net (button.c, POWEROFF_COUNT * 10 repeats) called power_off() from the tick, whose
+  sleep() switched threads inside SysTick: the tick stopped (frozen screen) and a thread
+  later hit queue_wait in exception 15 ("Incorrect CPU mode ... 0x0f"). Fixed: the key's
+  level decides its release, and power_off() never sleeps outside a thread.
 - ROM never uses the PMU command interface; the bootloader writes only PMU
   0x00, 0x0A, 0x0D, 0x0F, 0x13, 0x14, 0x20, 0x21, 0x4D, 0x79. So in ROM USB
   mode the charger is however stock (or a PMU reset) left it, and nothing

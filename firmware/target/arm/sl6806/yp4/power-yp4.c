@@ -12,6 +12,7 @@
 #include "dev-yp4.h"
 #include "devlog.h"
 #include <stdio.h>
+#include <string.h>
 #include "lcd.h"
 #include "font.h"
 #include "backlight-target.h"
@@ -41,8 +42,7 @@ unsigned short percent_to_volt_charge[11] =
 #define PMU_EVENTS          0x30    /* write back to clear */
 #define PMU_EV_SAMPLE_DONE  0x01u   /* MEASURED */
 #define PMU_EV_FULL         0x02u   /* battery full */
-#define PMU_VBUS_STATUS     0x2a
-#define PMU_VBUS_PRESENT    0x04u   /* MEASURED */
+#define PMU_VBUS_PRESENT    0x04u   /* PMU_STATUS (0x2a) bit 2, MEASURED */
 #define PMU_BATTERY         0x2e    /* bits 6:0 */
 #define PMU_BATTERY_MASK    0x7fu
 #define PMU_SAMPLE          0x47
@@ -114,7 +114,7 @@ static void charger_init(void)
     yp4_pmu_write(PMU_TERM_CURRENT, 0x84u);
     yp4_pmu_write(PMU_CHARGE_CURRENT, 0x9du);
 
-    if (yp4_pmu_read(PMU_VBUS_STATUS, &v))
+    if (yp4_pmu_read(PMU_STATUS, &v))
         power_present = v & PMU_VBUS_PRESENT;
     yp4_pmu_unlock();
 }
@@ -125,10 +125,18 @@ static void charge_guard(int mv, bool full, uint8_t events)
     static bool stopped;            /* full: wait for RESUME_MV */
     static int logged = -1;
     uint8_t v = 0;
-    bool ok = yp4_pmu_read(PMU_VBUS_STATUS, &v);
+    bool ok = yp4_pmu_read(PMU_STATUS, &v);
     if (ok)
         power_present = v & PMU_VBUS_PRESENT;
 #ifdef YP4_DEV
+    /* vbus=off: report no USB power (a power-off with the cable in) */
+    static int vbus_off = -1;
+    if (vbus_off < 0) {
+        char cfg[8];
+        vbus_off = dev_config("vbus", cfg, sizeof cfg) && !strcmp(cfg, "off");
+    }
+    if (vbus_off)
+        power_present = false;
     if (logged != power_present || events) {
         uint8_t c = 0, e = 0;
         yp4_pmu_read(PMU_CHARGER, &c);
@@ -251,25 +259,42 @@ void yp4_reboot(void)
  * reboot if still on a second later. */
 void power_off(void)
 {
+    bool thread = is_thread_context();
 #ifdef YP4_DEV
+    dev_log("power_off from %s", thread ? "a thread" : "an interrupt");
     dev_poweroff_check();
-    lcd_setfont(FONT_SYSFIXED);
-    lcd_clear_display();
-    lcd_putsxy(4, 4, "POWER-OFF TEST");
-    lcd_putsxy(4, 24, "PMU 0x21 |= 3 written.");
-    lcd_putsxy(4, 44, "If you can read this,");
-    lcd_putsxy(4, 64, "STILL ON: power stayed.");
-    lcd_update();
+    if (thread) {   /* from the tick the interrupted code may own the LCD */
+        lcd_setfont(FONT_SYSFIXED);
+        lcd_clear_display();
+        lcd_putsxy(4, 4, "POWER-OFF TEST");
+        lcd_putsxy(4, 24, "PMU 0x21 |= 3 written.");
+        lcd_putsxy(4, 44, "If you can read this,");
+        lcd_putsxy(4, 64, "STILL ON: power stayed.");
+        lcd_update();
+    }
     backlight_hw_on();
 #endif
     /* The power key still held when power goes counts as a power-on press
      * (MEASURED: held through the power-off, the player booted again on
      * release), so wait for its release, as stock does; give up after
-     * 10 s. button_status() is the tick's last scan, so interrupts stay
-     * on until then. */
-    for (int i = 0; i < 10 * HZ / 20 && (button_status() & BUTTON_SELECT); i++)
-        sleep(HZ / 20);
-    sleep(HZ / 10);
+     * 10 s. Its level is PMU 0x2a bit 1 (a long press sends no release
+     * event). Rockbox's safety net (button.c) calls this from the tick:
+     * there, no sleep. */
+    for (int i = 0; i < 200; i++) {         /* 50 ms apart */
+        uint8_t st = 0;
+        bool got = thread ? pmu_lock_wait() : true;
+        /* a failed read (the tick's own transfer) counts as down: retry */
+        bool down = !got || !yp4_pmu_read(PMU_STATUS, &st) ||
+                    (st & PMU_KEY_DOWN);
+        if (thread && got)
+            yp4_pmu_unlock();
+        if (!down)
+            break;
+        if (thread)
+            sleep(HZ / 20);
+        else
+            udelay(50000);
+    }
     disable_irq();
     pmu_update(0x24, 3u, 0);
     pmu_update(0x21, 0, 3u);

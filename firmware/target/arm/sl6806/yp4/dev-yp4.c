@@ -532,6 +532,35 @@ static void watch_thread(void)
         dev_log("lcd race: %lu full updates, %lu strips", n, race_strips);
     }
 
+    /* pmu=keyprobe: read PMU 0x00..0x7f (not the event registers 0x30,
+     * 0x31, 0x4a) every 20 ms for 30 s, log each byte that changes: find
+     * a power-key level bit */
+    if (dev_config("pmu", v, sizeof v) && !strcmp(v, "keyprobe")) {
+        static uint8_t last[0x80];
+        static bool seen[0x80];
+        sleep(2 * HZ);
+        dev_log("keyprobe: start");
+        long end = current_tick + 30 * HZ;
+        while (TIME_BEFORE(current_tick, end)) {
+            if (yp4_pmu_try_lock()) {
+                for (unsigned r = 0; r < 0x80; r++) {
+                    uint8_t b;
+                    if (r == 0x30 || r == 0x31 || r == 0x4a ||
+                        !yp4_pmu_read(r, &b))
+                        continue;
+                    if (seen[r] && b != last[r])
+                        dev_log("keyprobe: %02x %02x -> %02x at %ld", r,
+                                last[r], b, current_tick);
+                    last[r] = b;
+                    seen[r] = true;
+                }
+                yp4_pmu_unlock();
+            }
+            sleep(HZ / 50);
+        }
+        dev_log("keyprobe: end");
+    }
+
     /* lcd=bench: time full-screen updates */
     if (dev_config("lcd", v, sizeof v) && !strcmp(v, "bench")) {
         sleep(3 * HZ);

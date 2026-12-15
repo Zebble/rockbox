@@ -32,10 +32,23 @@ static int ladder(int channel, const struct band *b, size_t n)
 
 static int last_scan, ladder_keys;
 
-/* The power key: idle -> reading the events -> clearing them -> idle */
-static enum { PMU_IDLE, PMU_READING, PMU_CLEARING } pmu_step;
+/* The power key: idle -> reading the events -> clearing them -> (while it
+ * is down) reading its level -> idle. Press and short release come as
+ * events; a press held past 0.94 s ends with no release event (measured),
+ * so while the key is down its level (PMU 0x2a bit 1) decides. */
+static enum { PMU_IDLE, PMU_READING, PMU_CLEARING, PMU_LEVEL } pmu_step;
 static bool pmu_owned, power_key, release_next;
 static uint8_t pmu_events;
+
+static bool level_start(void)
+{
+    if (!power_key || release_next)
+        return false;
+    if (!yp4_pmu_async_start(PMU_STATUS, false, 0))
+        return false;
+    pmu_step = PMU_LEVEL;
+    return true;
+}
 
 static void power_key_step(void)
 {
@@ -74,10 +87,20 @@ static void power_key_step(void)
                 return;
             }
         }
+        if (level_start())
+            return;
         break;
     case PMU_CLEARING:
         if (yp4_pmu_async_done(&v) == 0)
             return;
+        if (level_start())
+            return;
+        break;
+    case PMU_LEVEL:
+        if ((done = yp4_pmu_async_done(&v)) == 0)
+            return;
+        if (done > 0 && !(v & PMU_KEY_DOWN))
+            power_key = false;
         break;
     }
     pmu_step = PMU_IDLE;

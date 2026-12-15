@@ -393,7 +393,7 @@ static void bt_a2dp_test(void)
 
 static void watch_thread(void)
 {
-    char v[8];
+    char v[16];
     /* crash=panic: test that a panic gets back to the host */
     if (dev_config("crash", v, sizeof v) && !strcmp(v, "panic")) {
         sleep(2 * HZ);
@@ -406,6 +406,63 @@ static void watch_thread(void)
         dev_log("crash=reboot: rebooting through the bootloader");
         disable_irq();
         yp4_reboot();
+    }
+    /* wdt=measureN[f|a]: arm the watchdog IRQ-only (its IRQ masked, so it
+     * only pends), unfed, and time it to the pending bit for codes 0..N,
+     * at most 2 s each; each step logged first. Between codes the expiry
+     * is cleared with the feed key (f), a 1 to +0x04 (a), the enable bit
+     * off and on (e), or the feed key right after arming (r), or not */
+    if (dev_config("wdt", v, sizeof v) && !strncmp(v, "measure", 7)) {
+        unsigned last = v[7] ? (unsigned)atoi(v + 7) : 3;
+        char clear = v[7] && v[8] ? v[8] : 0;
+        sleep(HZ);
+        uint32_t cal = (REG(SL6806_AON_84) << 8 & 0x1ffff00u) |
+                       (REG(SL6806_AON_88) & 0xffu);
+        dev_log("wdt: AON+0x84 %08lx +0x88 %08lx cal %08lx, before: "
+                "enable %08lx config %08lx run %08lx",
+                (unsigned long)REG(SL6806_AON_84),
+                (unsigned long)REG(SL6806_AON_88), (unsigned long)cal,
+                (unsigned long)REG(SL6806_WDT_ENABLE),
+                (unsigned long)REG(SL6806_WDT_CONFIG),
+                (unsigned long)REG(SL6806_WDT_RUN));
+        REG(SL6806_NVIC_ICER0) = 1u << SL6806_WDT_IRQ;
+        for (unsigned code = 0; code <= last; code++) {
+            dev_log("wdt: code %u: stop, clear pending", code);
+            REG(SL6806_WDT_RUN) = 0;
+            if (clear == 'f') {
+                dev_log("wdt: code %u: feed", code);
+                REG(SL6806_WDT_FEED) = SL6806_WDT_FEED_KEY;
+            } else if (clear == 'a') {
+                dev_log("wdt: code %u: 1 to +0x04", code);
+                REG(SL6806_WDT_ACK) = 1;
+            } else if (clear == 'e') {
+                dev_log("wdt: code %u: enable off", code);
+                REG(SL6806_WDT_ENABLE) &= ~1u;
+            }
+            REG(SL6806_NVIC_ICPR0) = 1u << SL6806_WDT_IRQ;
+            int pend = !!(REG(SL6806_NVIC_ISPR0) & 1u << SL6806_WDT_IRQ);
+            dev_log("wdt: code %u: pending after the clear: %d; arming", code, pend);
+            int old = disable_irq_save();
+            REG(SL6806_WDT_ENABLE) |= 1;
+            REG(SL6806_WDT_CONFIG) = SL6806_WDT_IRQ_ONLY;
+            REG(SL6806_WDT_RUN) = code << 4 | 1;
+            if (cal)
+                REG(SL6806_WDT_CAL) = cal;
+            if (clear == 'r') {
+                REG(SL6806_WDT_FEED) = SL6806_WDT_FEED_KEY;
+                REG(SL6806_NVIC_ICPR0) = 1u << SL6806_WDT_IRQ;
+            }
+            uint32_t t0 = sl6806_usec(), t = 0;
+            while (!(REG(SL6806_NVIC_ISPR0) & 1u << SL6806_WDT_IRQ) &&
+                   (t = sl6806_usec() - t0) < 2000000u)
+                ;
+            REG(SL6806_WDT_RUN) = 0;
+            restore_irq(old);
+            dev_log("wdt: code %u: %s after %lu us", code,
+                    t < 2000000u ? "pending" : "nothing", (unsigned long)t);
+            sleep(HZ / 10);
+        }
+        dev_log("wdt: done");
     }
     /* pcm=SECONDS: the PCM driver's counters every 2 s for that long */
     if (dev_config("pcm", v, sizeof v))

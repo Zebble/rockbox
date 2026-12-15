@@ -146,7 +146,25 @@
 /* LCD controller (the SL6801's register layout) */
 #define SL6806_LCDC        0x400d9000
 
+/* Watchdog (system-facts Q1): start = RUN 0, ENABLE |= 1, CONFIG, RUN =
+ * code << 4 | 1, CAL if non-zero; stop = RUN 0; feed = FEED_KEY to FEED.
+ * Config 0x2001 resets the chip on expiry, 0x2004 raises IRQ 0 only
+ * (LIKELY). CAL = (AON+0x84 << 8 & 0x1ffff00) | (AON+0x88 & 0xff) */
+#define SL6806_WDT_ENABLE  0x40083000
+#define SL6806_WDT_ACK     0x40083004   /* 1: LIKELY clears the expiry */
+#define SL6806_WDT_FEED    0x40083010
+#define SL6806_WDT_CONFIG  0x40083014
+#define SL6806_WDT_RUN     0x40083018
+#define SL6806_WDT_CAL     0x4008301c
+#define SL6806_WDT_FEED_KEY 0x28000001u
+#define SL6806_WDT_RESET    0x2001u
+#define SL6806_WDT_IRQ_ONLY 0x2004u
+#define SL6806_WDT_IRQ      0
+#define SL6806_AON_84      0x400f7084
+#define SL6806_AON_88      0x400f7088
+
 /* Cortex-M system registers */
+#define SL6806_NVIC_ISPR0  0xe000e200
 #define SL6806_NVIC_ISER0  0xe000e100
 #define SL6806_NVIC_ICER0  0xe000e180
 #define SL6806_NVIC_ICPR0  0xe000e280

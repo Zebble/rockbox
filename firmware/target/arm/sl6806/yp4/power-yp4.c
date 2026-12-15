@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* YP4 power: reboot through the stock bootloader; no power-off yet. */
+/* YP4 power: reboot through the stock bootloader; power-off through the
+ * PMU (system-facts Q4). */
 #include "config.h"
 #include "power.h"
 #include "system.h"
@@ -7,6 +8,7 @@
 #include "pmu-yp4.h"
 #ifdef YP4_DEV
 #include "dev-yp4.h"
+#include "devlog.h"
 #endif
 
 /* No battery reading yet (CONFIG_BATTERY_MEASURE 0): placeholder curve for
@@ -18,8 +20,27 @@ unsigned short percent_to_volt_discharge[11] =
     3300, 3550, 3650, 3720, 3770, 3810, 3860, 3920, 3990, 4080, 4180
 };
 
+/* PMU power-on reasons 0x27/0x28 and power-off reasons 0x29/0x2d (stock
+ * prints them at boot and writes 0x29 back, LIKELY write-1-to-clear; bit
+ * meanings unknown): logged as read, nothing cleared */
+static void log_power_reasons(void)
+{
+#ifdef YP4_DEV
+    static const uint8_t regs[] = { 0x27, 0x28, 0x29, 0x2d };
+    uint8_t v[4] = { 0 };
+    if (!yp4_pmu_try_lock())
+        return;
+    for (unsigned i = 0; i < sizeof regs; i++)
+        yp4_pmu_read(regs[i], &v[i]);
+    yp4_pmu_unlock();
+    dev_log("pmu: power-on reason %02x %02x, power-off reason %02x %02x",
+            v[0], v[1], v[2], v[3]);
+#endif
+}
+
 void power_init(void)
 {
+    log_power_reasons();
 #if defined(YP4_DEV) && !defined(BOOTLOADER)
     /* the first target hook after kernel_init() that may start a thread */
     yp4_dev_start_watch();
@@ -50,8 +71,21 @@ void yp4_reboot(void)
         ;
 }
 
-/* No power-off yet (which PMU write it is is not known): reboot */
+/* Power-off, first try (system-facts Q4): the power key's hold to come
+ * back on to 1000 ms (PMU 0x24 bits 1:0 = 0, as stock does before its
+ * soft power-off), then PMU 0x21 |= 3 (the value stock's power-off hands
+ * to the always-on sequencer). Still on a second later: reboot. */
 void power_off(void)
 {
+#ifdef YP4_DEV
+    dev_poweroff_check();
+#endif
+    disable_irq();
+    pmu_update(0x24, 3u, 0);
+    pmu_update(0x21, 0, 3u);
+    udelay(1000000);
+#ifdef YP4_DEV
+    dev_log("power off: still on 1 s after PMU 0x21 |= 3");
+#endif
     system_reboot();
 }

@@ -111,7 +111,10 @@
 - [x] SRAM cache block at 0x30000800 (xip-facts Q9): a read cache, on at reset (2026-12-15)
 - [x] Boot without USB (2026-12-14): the stock bootloader starts Rockbox from the FIRM slot,
       on USB or battery; panics, faults and power_off reboot into it when no host started the run
-- [ ] Power-off: which PMU write turns the player off (power_off reboots for now)
+- [x] Power-off: PMU 0x21 |= 3 (any key boots it again; measured 2026-12-15)
+- [ ] Watchdog: the odd codes pend at once after the +0x04 clear; time codes 5-15 with interrupts
+      on (the 20 s, interrupts-off run reset the chip); then arm it fed from the tick, config 0x2001
+      for release, IRQ 0 (0x2004) returning to the host in dev runs
 - [x] `make zip` builds: the codecs that don't fit are out of the YP4's list (codecs/SOURCES)
 - [x] AAC (LC) runs from flash (XIP, flash 0x100000-0x1bb000; arb writes the area with the core):
       stereo 256k and mono 64k play in real time, PCM ring 75-88% full (2026-12-15)

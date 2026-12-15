@@ -70,7 +70,10 @@
       to a PC measured clean (one gap at the stream's start)
 - [x] A2DP 4-minute runs: rate exact; ~2 gaps of 60-110 ms per 4 min at the PC, the player never
       behind; TX power now stock SL6806's (0x18), no clear difference
-- [ ] A2DP gaps: the same runs with the YP3 / stock YP4 in the same place; a real headset
+- [x] A real headset (Pro X): 3 minutes of music, no dropouts; the PC's gaps are the PC's
+- [ ] Connecting to a headset takes 33 s: first attempt fails in security set-up (0x22 LMP
+      response timeout), Disconnect refused (0x0c), controller restart. Compare with the YP3
+- [ ] AVRCP to the Pro X refused (L2CAP 4); HFP "rfcomm: no credits, 6 bytes dropped"
 - [ ] The Bluetooth menu by keys; music, not the tone
 - [ ] Unmatched on the SL6806: the FEC-refusal and slave encryption-pause link patches (handlers
       not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)

@@ -478,6 +478,14 @@ section match the SL6801's; the data path does not.
   clear difference; the player is never behind, so they arise on air or in the PC (its adapter
   shares the antenna with Wi-Fi on many laptops; PipeWire buffers little). To compare: the YP3 or
   stock YP4 in the same place, and a real headset.
+- A2DP to a real headset (Pro X, measured 2026-12-15, dev-yp4.c `bt=a2dp btsrc=play` with a 192 kHz
+  FLAC playing): 3 minutes, no dropouts by ear; the player never behind, no waits after the
+  first 10 s, 5-7 of 9 controller buffers free, bitpool 46 (the headset's highest). Bluetooth
+  on during playback needs the playback buffer to shrink (TARGET_AUDIO_BUFFER_RESERVE, as on the
+  YP3; upstream's 256 KiB is more than the YP4's ~168 KB buffer, so bt_power() failed). Connecting
+  took 33 s: the first attempt's security set-up failed (0x22, LMP response timeout), the
+  controller refused the Disconnect (0x0c), the stack restarted it, then the headset connected to
+  us, paired, opened HFP and A2DP. The headset refused AVRCP (L2CAP result 4).
 - Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
   in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
   CPU ceiling 192 MHz at 1080 mV. (analyst)

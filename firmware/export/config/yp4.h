@@ -61,6 +61,12 @@
  * stereo FLAC frame of 8192 samples is up to 48 KiB plus headers (the
  * default 32 KiB stopped a 96 kHz track: "frame overran") */
 #define TARGET_GUARD_BUFSIZE (52 * 1024)
+/* Smallest buffering size the playback buffer may shrink to when another
+ * allocation needs heap. Upstream's 256 KiB is more than our whole buffer
+ * (~168 KB with a 192 kHz FLAC), so it never shrank: Bluetooth could not
+ * be switched on while playing (measured). Shrinking stops and resumes
+ * playback, as on the YP3. */
+#define TARGET_AUDIO_BUFFER_RESERVE (TARGET_GUARD_BUFSIZE + 8 * 1024)
 #define HAVE_SHARED_CODEC_PLUGIN_BUFFER
 /* Codecs and plugins must come from this exact build (apps.make) */
 #define HAVE_EXACT_MODULE_API

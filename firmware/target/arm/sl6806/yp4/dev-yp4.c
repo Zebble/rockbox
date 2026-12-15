@@ -342,7 +342,9 @@ static bool bt_wait_status(enum bt_status want, int seconds)
 
 /* bt=a2dp with btpeer=ADDR (a sink, e.g. arb bt-peer pcsink): stack on,
  * connect, the Bluetooth sink, the test tone for btsecs= s (default 20),
- * then back to the built-in output and off. Logs states, no addresses. */
+ * then back to the built-in output and off. btsrc=play: no tone, whatever
+ * play= is playing moves to Bluetooth for those seconds instead. Logs
+ * states, no addresses. */
 static void bt_a2dp_test(void)
 {
     char peer[BT_ADDR_STR], secs[8];
@@ -366,7 +368,15 @@ static void bt_a2dp_test(void)
     } else {
         dev_log("bt a2dp: connected after %ld ms", (current_tick - t) * 1000 / HZ);
         dev_log("bt a2dp: sink bt: %d", mixer_switch_sink(PCM_SINK_BT));
-        tone_play(seconds);
+        char src[8];
+        if (dev_config("btsrc", src, sizeof src) && !strcmp(src, "play")) {
+            for (int i = 0; i < seconds; i += 10) {
+                sleep(10 * HZ);
+                dev_log("bt a2dp: %d s, status %d", i + 10, bt_status());
+            }
+        } else {
+            tone_play(seconds);
+        }
         dev_log("bt a2dp: status %d at the end", bt_status());
         dev_log("bt a2dp: sink builtin: %d", mixer_switch_sink(PCM_SINK_BUILTIN));
         bt_disconnect();

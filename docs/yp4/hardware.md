@@ -469,8 +469,15 @@ section match the SL6801's; the data path does not.
   with a cached calibration (4.8 s without), connect + SSP pairing + AVDTP set-up 3.4 s, SBC 16
   blocks 8 subbands joint stereo, bitpool raised 35 -> 51 as the link allowed, 5 frames per packet.
   The PC's recording of a 1 kHz -20 dBFS tone: -23.0 dB RMS, 100% purity, 14 s, one 75 ms gap 0.5 s
-  in (the stream's start: 92 ms behind, then 0); median 1001.6 Hz (the tone is exact: the PC's
-  clock against ours, +0.16%, to look at).
+  in (the stream's start: 92 ms behind, then 0).
+- A2DP, 4-minute runs (225 s recorded, desk range, PC laptop adapter), measured 2026-12-15: the tone's
+  median is exactly 1000.0 Hz (the +0.16% of a 15 s run is the PC's resampler settling over its
+  first seconds); the player sends 689 packets per 10 s throughout (44.1 kHz) and waited for
+  controller buffers in only one 10 s interval per run. Gaps the PC records: at TX power 0x12 (the
+  YP3's) 85 and 107 ms (plus two of 1 ms); at 0x18 (stock SL6806's, now used) 75 and 63 ms. No
+  clear difference; the player is never behind, so they arise on air or in the PC (its adapter
+  shares the antenna with Wi-Fi on many laptops; PipeWire buffers little). To compare: the YP3 or
+  stock YP4 in the same place, and a real headset.
 - Stock A2DP: SBC only, joint stereo, 8 subbands, 16 blocks, bitpool 35, 44.1 kHz; the SBC encoder is
   in the ROM (0x5b0b0 create, 0x5b80c encode). EDR 2 Mbps in stock's features, 3 Mbps unknown.
   CPU ceiling 192 MHz at 1080 mV. (analyst)

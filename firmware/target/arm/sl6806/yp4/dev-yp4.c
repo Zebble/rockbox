@@ -313,6 +313,8 @@ static void tone_play(int seconds)
     pcm_play_data(tone_more, NULL, tone_buf, sizeof tone_buf);
     for (int i = 0; i < seconds; i++) {
         sleep(HZ);
+        if (i >= 3 && (i + 1) % 30)
+            continue;                   /* long runs: every 30 s */
         const struct yp4_pcm_stats *st = yp4_pcm_stats();
         dev_log("tone: codec %s, status %08lx, %u irqs (%u without done), %u chunks,"
                 " %lu bytes, handler up to %lu us (mean %lu), PCM callback up to"

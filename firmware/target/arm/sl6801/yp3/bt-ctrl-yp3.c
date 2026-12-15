@@ -728,9 +728,9 @@ typedef uint32_t (*rom_fn7)(uint32_t, uint32_t, uint32_t, uint32_t,
 #define LD_STATE_MASK       0x3f00000u
 #define LD_STATE_PRE_FHS    0x0400000u
 #define LD_STATE_FHS        0x1000000u
-#define TX_POWER_DEFAULT    BT_RAM(0x00802cf0u) /* u8, set-up writes 0x12 */
-#define TX_POWER_MAX        0x13
-#define TX_POWER_FLOOR      2
+#define TX_POWER_DEFAULT    BT_RAM(0x00802cf0u) /* u8, BT_TX_POWER_SETUP */
+#define TX_POWER_MAX        BT_TX_POWER_MAX     /* per chip: bt-target.h */
+#define TX_POWER_FLOOR      BT_TX_POWER_FLOOR
 #define CS_FORMAT           0x0a
 #define CS_AFH              0x0d        /* bit 6: the link hops with AFH */
 #define CS_AFH_ON           0x40
@@ -1215,7 +1215,7 @@ static void group_c(void)
 {
     W8(BT_RAM(0x802b03), 0);
     W8(BT_RAM(0x803c0c), 0x12);
-    W8(BT_RAM(0x802cf0), 0x12);
+    W8(BT_RAM(0x802cf0), BT_TX_POWER_SETUP);
     W8(BT_RAM(0x802b09), 0);
     W8(BT_RAM(0x802bd8), 0);
     W32(BT_RAM(0x802b10), 0x1b);

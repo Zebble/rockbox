@@ -22,6 +22,12 @@
 #define BT_PSMP_BASE    0x00ffc000      /* stock settings store, XIP view */
 #define BT_PMU_XTAL     0x400f7090      /* [11:4] freq_drift */
 #define BT_RF_280       0x0f0ea000u     /* RF 0x280 (stock SL6806 value) */
+/* Link TX power index: stock SL6806 sets links up at 0x18, its highest,
+ * and lowers to 0x0c at most (bt-rf-diff Q5; same RF tables as the
+ * SL6801, whose YP3 runs at 0x12) */
+#define BT_TX_POWER_SETUP   0x18
+#define BT_TX_POWER_MAX     0x18
+#define BT_TX_POWER_FLOOR   0x0c
 
 /* Clock unit: the same register layout as the SL6801 (clock-facts) */
 #define CLK_ROOT                0x40080030

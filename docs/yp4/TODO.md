@@ -118,8 +118,14 @@
       detected (CHARGING_MONITOR) Rockbox refuses power-off while USB power is in (2026-12-15)
 - [x] Battery voltage (PMU one-shot) and charging on USB power, off at full / 4250 mV
       (power-yp4.c; wall charger MEASURED steady, 2026-12-15)
-- [ ] Battery curves: log a YP4 discharge and charge run (the YP3's curves are a GUESS), then
-      allow the low-battery shutdown (NO_LOW_BATTERY_SHUTDOWN) and check mV against a meter
+- [x] Discharge curve (2026-12-15, battlog): 3.5 h of playback from full to 3300 mV, PMU cut-out
+      ~6 min later; low-battery shutdown on at 3300 mV (power-yp4.c)
+- [x] Charge curve (2026-12-15): 86 min from flat on a wall charger; charging resumes at
+      <= 4151 mV as stock (at 4100 it sat at ~4130 mV, 92-95%, for 11 h on the charger)
+- [ ] Check the battery mV against a meter
+- [ ] Flat battery on a PC port: a panic at plug-in, then a reboot/panic loop (screen
+      flashing), 2026-12-15; text not seen. LIKELY the unconfigured port's ~100 mA. Reproduce
+      when nearly flat with a camera on the panic log
 - [ ] PC port, intermittent: VBUS fades (0x2A 0x4C -> 0x48 -> 0x08) seconds after the
       charger goes on, in dev runs and on a normal boot, so charging cycles and power-off is
       allowed with the cable in (a wall charger is steady). Not reproduced 2026-12-15 with the

@@ -128,13 +128,16 @@
 #define CONFIG_STORAGE STORAGE_SD
 #define HAVE_FLASH_STORAGE
 
-/* Battery and charger through the PMU (power-yp4.c). The level curve is
- * a GUESS, so no low-battery shutdown yet. With CHARGING_MONITOR,
+/* Battery and charger through the PMU (power-yp4.c), with the measured
+ * discharge curve: shutdown at 3300 mV, ~6 min before the PMU cuts out
+ * (MEASURED). With CHARGING_MONITOR,
  * Rockbox refuses to power off while USB power is present (USB power
  * starts the player again, MEASURED). */
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
-#define NO_LOW_BATTERY_SHUTDOWN
 #define CONFIG_CHARGING CHARGING_MONITOR
+/* apps/battlog.c: once a minute to /battlog.csv, only if that file exists
+ * (an empty one arms it); for the YP4's own battery curves */
+#define HAVE_BATTLOG
 #define BATTERY_CAPACITY_DEFAULT 300    /* GUESS */
 #define BATTERY_CAPACITY_MIN     300
 #define BATTERY_CAPACITY_MAX     300

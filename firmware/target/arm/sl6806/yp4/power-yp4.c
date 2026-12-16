@@ -20,17 +20,21 @@
 #include "backlight-target.h"
 #endif
 
-/* Battery levels: a GUESS for a 1-cell Li-ion (the YP3's curves, a
- * different cell) until YP4 discharge and charge runs are logged. */
+/* Battery levels. Discharge MEASURED 2026-12-15 (battlog, playback, no
+ * Bluetooth, backlight 15 s): 3.5 h from full to 3300 mV, the PMU cut out
+ * 6 min later at ~2980 mV (falling ~70 mV/min by then). Each 10% is 10% of
+ * that runtime, so 0% is our shutoff. Charge MEASURED 2026-12-15 (wall
+ * charger, 0x16 = 0x9d): 86 min from flat to the PMU's full event at
+ * ~4200 mV; each 10% is 10% of that time. */
 unsigned short battery_level_disksafe = 3400;
 unsigned short battery_level_shutoff = 3300;
 unsigned short percent_to_volt_discharge[11] =
 {
-    3300, 3550, 3650, 3720, 3770, 3810, 3860, 3920, 3990, 4080, 4180
+    3300, 3500, 3635, 3715, 3760, 3790, 3830, 3895, 3945, 3995, 4170
 };
 unsigned short percent_to_volt_charge[11] =
 {
-    3650, 3742, 3877, 3940, 3983, 4011, 4068, 4125, 4153, 4181, 4224
+    3150, 3425, 3725, 3855, 3940, 3985, 4035, 4110, 4155, 4195, 4200
 };
 
 /* PMU power registers (hardware.md, Power; MEASURED where marked) */
@@ -63,7 +67,7 @@ unsigned short percent_to_volt_charge[11] =
  * YP3. On a wall charger: steady (MEASURED). A PC port that Linux powers
  * down once the player leaves USB fades to "out". */
 #define CHARGE_STOP_MV      4250
-#define CHARGE_RESUME_MV    4100
+#define CHARGE_RESUME_MV    4152    /* stock: recharge at <= 4151 mV */
 
 static bool power_present, charge_enabled;
 

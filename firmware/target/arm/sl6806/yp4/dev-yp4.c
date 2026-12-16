@@ -20,6 +20,7 @@
 #include "flash-sl6806.h"
 #include "core_alloc.h"
 #include "lcd.h"
+#include "file.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -715,6 +716,23 @@ uint32_t dev_usec(void)
 
 void dev_target_boot(void)
 {
+#ifdef HAVE_BATTLOG
+    /* battlog=arm: create an empty /battlog.csv (if none), which arms the
+     * battery log (apps/battlog.c) from this boot on; battlog=status: its size */
+    char v[16];
+    if (dev_config("battlog", v, sizeof v)) {
+        int fd = open("/battlog.csv", O_RDONLY);
+        if (fd < 0 && !strcmp(v, "arm")) {
+            fd = open("/battlog.csv", O_WRONLY | O_CREAT, 0666);
+            dev_log("battlog: /battlog.csv %s", fd >= 0 ? "created" : "not created");
+        } else if (fd >= 0)
+            dev_log("battlog: /battlog.csv exists, %ld bytes", (long)lseek(fd, 0, SEEK_END));
+        else
+            dev_log("battlog: no /battlog.csv");
+        if (fd >= 0)
+            close(fd);
+    }
+#endif
 }
 
 const struct dev_cmd *dev_target_cmd(size_t i)

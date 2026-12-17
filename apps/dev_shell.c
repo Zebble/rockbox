@@ -206,6 +206,10 @@ static void monitor_thread(void)
         last = now;
         if (stuck == 3)
             dev_stall_state();
+        /* trace=THREAD (e.g. main): where it is, with each line */
+        char name[16];
+        if (dev_config("trace", name, sizeof name))
+            dev_thread_trace_name(name);
         dev_log("tick=%ld batt=%dmV buttons=%x audio=%d elapsed=%lums pcm %lu/%lu file %lu/%lu",
                 current_tick, battery_voltage(), button_status(), audio_status(),
                 id3 ? (unsigned long)id3->elapsed : 0,

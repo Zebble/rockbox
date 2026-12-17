@@ -471,6 +471,14 @@ section match the SL6801's; the data path does not.
   each transfer starts at most 68 us after the last one's audio ends. The driver copies each chunk into
   its own pair of 2 KiB bounce buffers first: the PCM core may reuse a buffer as soon as it is asked for
   the next, and the next is needed while the codec still reads the current (without the copy: noise).
+- MEASURED 2026-12-17, choppy sound and dead keys in Now Playing: a 96 kHz/24-bit FLAC (3.4 Mbit/s)
+  played from its album folder. The file buffer (59 KB with Bluetooth on) never reaches the
+  low-buffer watermark, and each low-buffer event tried to load the next track again: audio
+  thread 60% of the CPU, song 7% slow. No retry now until the decoding track is all in
+  (playback.c): audio thread 0%, next track follows with no gap. A one-song playlist
+  doesn't show it: test with a folder.
+- Now Playing with a theme's peak meter redraws all the time: idle ~8-17% against 74% in the
+  menus. Most of it is yielding while the LCD DMA runs, so other threads get the CPU.
 - Memory: the PCM ring must be set (TARGET_PCM_BUFFER_SIZE 32 KiB); the default (one second, 176 KB)
   is more than the 175 KB the audio buffer gets with the default theme.
 - Code speed from XIP flash: a loop over 882 samples took 5.7 ms (about 400 cycles per sample at

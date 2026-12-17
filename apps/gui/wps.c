@@ -45,6 +45,7 @@
 #include "sound.h"
 #include "onplay.h"
 #include "abrepeat.h"
+#include "devlog.h"
 #include "playback.h"
 #include "splash.h"
 #include "cuesheet.h"
@@ -798,6 +799,16 @@ long gui_wps_show(void)
             storage_spin();
 
         button = skin_wait_for_action(WPS, CONTEXT_WPS|ALLOW_SOFTLOCK, HZ/5);
+#ifdef HAVE_DEV_SHELL
+        /* run config menulog=1: as in the menus (menu.c) */
+        static int menulog = -1;
+        if (menulog < 0) {
+            char v[4];
+            menulog = dev_config("menulog", v, sizeof v) && v[0] == '1';
+        }
+        if (menulog && button != ACTION_NONE)
+            dev_log("now playing: action %ld", (long)button);
+#endif
 
         /* Exit if audio has stopped playing. This happens e.g. at end of
            playlist or if using the sleep timer. */

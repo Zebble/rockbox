@@ -3009,6 +3009,21 @@ static void audio_on_buffering(int event)
                 return;
         }
 #endif
+#ifdef AUDIO_BUFFER_REGROW
+        /* The same without a cap: the YP4's file buffer (59 KB with Bluetooth
+           on) is a fraction of a second of a 24-bit FLAC. Each retry parsed
+           the next track again, cover art included: 60% of the CPU, the codec
+           fell behind and Now Playing lost key presses. The last track may be
+           the next one half loaded (its art did not fit) with no audio yet,
+           so ask the one being decoded. */
+        if (filling == STATE_FULL)
+        {
+            struct track_info cur;
+            if (track_list_current(0, &cur) &&
+                buf_handle_remaining(cur.audio_hid) > 0)
+                return;
+        }
+#endif
 
         /* Clear old tracks and continue buffering where it left off */
         action = TRACK_LIST_KEEP_NEW;

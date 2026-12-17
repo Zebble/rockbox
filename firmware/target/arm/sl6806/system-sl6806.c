@@ -195,6 +195,9 @@ static void __attribute__((noreturn, naked)) exit_to_rom_thread(uint32_t sp __at
 void sl6806_return_to_rom(void)
 {
     disable_irq();
+#ifdef YP4_DEV
+    *(volatile uint32_t *)YP4_DEV_CFG = 0;      /* this run is over */
+#endif
     sl6806_wdt_stop();   /* the ROM has no handler for its IRQ */
     REG(SL6806_SYST_CSR) = 0;
     /* A tick that came due with interrupts off (a panic's wait) would fire

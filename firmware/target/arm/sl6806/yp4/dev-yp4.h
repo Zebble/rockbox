@@ -14,12 +14,15 @@
 #define YP4_DEV_BLOCK_SIZE  0x00010000
 #define YP4_DEV_CFG         YP4_DEV_BLOCK
 #define YP4_DEV_CFG_MAGIC   0x43443459u     /* "Y4DC" */
+#define YP4_DEV_CFG_RUNNING 0x52443459u     /* "Y4DR": taken, the run is on */
 #define YP4_DEV_CFG_BYTES   0x400
 #define YP4_DEV_LOG         (YP4_DEV_BLOCK + YP4_DEV_CFG_BYTES)
 #define YP4_DEV_LOG_MAGIC   0x474c3459u     /* "Y4LG" */
 #define YP4_DEV_LOG_HEADER  16
 #define YP4_DEV_RING_BYTES  (YP4_DEV_BLOCK_SIZE - YP4_DEV_CFG_BYTES - YP4_DEV_LOG_HEADER)
 
+/* A hung run (no thread runs, the tick does) goes back this long after its time */
+#define YP4_DEV_HANG_S 20
 /* Return to the host after this long when the run config has no return= */
 #define YP4_DEV_DEFAULT_RETURN_S 60
 #define YP4_DEV_RETURN_LINE "returning to ROM USB at tick"

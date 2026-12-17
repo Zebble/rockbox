@@ -2116,6 +2116,9 @@ void dev_boot(void)
     /* browse=PATH: the file browser opens with PATH selected */
     if (dev_config("browse", v, sizeof v))
         ui_run_post("@browse:%s", v);
+    /* plugin=PATH [PARAMETER]: run a plugin, or a viewer on a file */
+    if (dev_config("plugin", v, sizeof v))
+        ui_run_post("%s", v);
     if (dev_config("monitor", v, sizeof v)) {
         monitor_seconds = atoi(v);
         create_thread(monitor_thread, monitor_stack, sizeof monitor_stack, 0,

@@ -55,8 +55,13 @@ void yp4_dev_init(void)
     if (CFG_MAGIC_WORD == YP4_DEV_CFG_MAGIC) {
         memcpy(config, CFG_TEXT, sizeof config - 1);
         config[sizeof config - 1] = '\0';
-        CFG_MAGIC_WORD = 0;
+        CFG_MAGIC_WORD = YP4_DEV_CFG_RUNNING;
         have_config = true;
+    } else if (CFG_MAGIC_WORD == YP4_DEV_CFG_RUNNING) {
+        /* A reset in the middle of the host's run (the watchdog): go back
+         * to the host with the log, once the main build starts its watch */
+        CFG_MAGIC_WORD = 0;
+        return_asked = true;
     }
     /* A new header from the host (or none): a fresh ring. */
     if (h->magic != YP4_DEV_LOG_MAGIC || h->size != YP4_DEV_RING_BYTES) {
@@ -78,6 +83,8 @@ void yp4_dev_init(void)
             (unsigned long)h->boots, MODEL_NAME,
             have_config ? "from the host" : "none",
             seconds ? "after " : "never (0) ", seconds);
+    if (return_asked)
+        dev_log("the host's run ended in a reset");
 }
 
 bool yp4_dev_from_host(void)
@@ -674,8 +681,22 @@ static void watch_thread(void)
     yp4_dev_return_to_host();
 }
 
+/* From the tick: no thread has taken the run back. Threads run on the
+ * process stack; what it holds says where the running one is. */
+static void hang_tick(void)
+{
+    if (!return_tick || TIME_BEFORE(current_tick, return_tick + YP4_DEV_HANG_S * HZ))
+        return;
+    const uint32_t *psp;
+    asm volatile ("mrs %0, psp" : "=r"(psp));
+    dev_log("HUNG: thread %s, pc %08lx lr %08lx", __running_self_entry()->name,
+            (unsigned long)psp[6], (unsigned long)psp[5]);
+    yp4_dev_return_to_host();
+}
+
 void yp4_dev_start_watch(void)
 {
+    tick_add_task(hang_tick);
     create_thread(watch_thread, watch_stack, sizeof watch_stack, 0,
                   "dev return" IF_PRIO(, PRIORITY_REALTIME) IF_COP(, CPU));
     /* No key script here: the full build's dev shell starts it

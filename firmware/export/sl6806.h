@@ -195,6 +195,7 @@
 #define SL6806_NVIC_IPR(irq) (0xe000e400 + (irq))   /* bytes */
 #define SL6806_SCB_ICSR    0xe000ed04   /* bit 25 PENDSTCLR, bit 27 PENDSVCLR */
 #define SL6806_SCB_VTOR    0xe000ed08
+#define SL6806_SCB_SHPR_SYSTICK 0xe000ed23 /* SysTick priority, a byte */
 #define SL6806_SCB_CFSR    0xe000ed28   /* configurable fault status */
 #define SL6806_SCB_HFSR    0xe000ed2c   /* hard fault status */
 #define SL6806_SCB_MMFAR   0xe000ed34

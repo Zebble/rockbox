@@ -106,6 +106,11 @@ void tick_start(unsigned int interval_in_ms)
     REG(SL6806_SYST_CSR) = 0;
     REG(SL6806_SYST_RVR) = cpu_hz / 1000 * interval_in_ms - 1;
     REG(SL6806_SYST_CVR) = 0;
+    /* Least urgent: its tasks run for milliseconds (Bluetooth's SBC
+     * encoder), and the Bluetooth controller must get its interrupt within
+     * a slot (625 us), or it sends queued packets twice or not at all. The
+     * reset value, 0, is above every other line. */
+    *(volatile uint8_t *)SL6806_SCB_SHPR_SYSTICK = 0xff;
     REG(SL6806_SYST_CSR) = SYST_ENABLE | SYST_TICKINT | SYST_CPU_CLOCK;
 }
 

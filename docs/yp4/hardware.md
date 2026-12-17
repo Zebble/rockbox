@@ -560,6 +560,12 @@ section match the SL6801's; the data path does not.
   Playback started after Bluetooth panicked (audio_reset_buffer OOM) with 154 KB free: the free
   space was a hole below Bluetooth's pinned top blocks and buflib_allocatable() counted it without
   the block header. The YP3's two buflib fixes now apply to every HAVE_CORE_ALLOC_TOP target.
+- SysTick must be the least urgent interrupt (2026-12-17). At its reset priority (0) the tick's SBC
+  encoding held off the Bluetooth core's IRQ 26, and with two or more ACL packets queued the
+  controller sent some twice or not at all: of 45 echo requests sent while streaming, 1-10 got no
+  answer and 0-11 more than one. The Pro X then often refused AVRCP (result 4: its own attempt hung
+  on a lost SDP packet), so its volume stayed where it was. With SHPR3 SysTick = 0xff, as on the
+  YP3: 720 echo requests in 4 runs, each answered once; AVRCP and HFP open every time.
 - Connect times with the HCI trace (dev-yp4.c bttrace=1: codes, statuses, IO capabilities; never an
   address or a key), Pro X, measured 2026-12-15: reconnect with the stored key 0.66 s to streaming
   (page 280 ms, authentication 44 ms, encryption 63 ms); fresh pairing (btforget=1) 1.2 s: SSP Just

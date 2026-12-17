@@ -1089,6 +1089,10 @@ int plugin_load(const char* plugin, const void* parameter)
 #if defined(HAVE_SELECT_POWER_KEY) && !defined(SIMULATOR)
     /* games hold Select: no power-off hold while a plugin runs */
     button_set_power_hold(false);
+#elif defined(YP4_SL6806)
+    /* the centre key is also the power key, and games hold it */
+    bool sw_poweroff = button_get_sw_poweroff_state();
+    button_set_sw_poweroff_state(false);
 #endif
 #ifdef HAVE_DEVLOG
     plugin_running++;
@@ -1099,6 +1103,8 @@ int plugin_load(const char* plugin, const void* parameter)
 #endif
 #if defined(HAVE_SELECT_POWER_KEY) && !defined(SIMULATOR)
     button_set_power_hold(true);
+#elif defined(YP4_SL6806)
+    button_set_sw_poweroff_state(sw_poweroff);
 #endif
 
     /* unlock the tree and restore the dirfilter pointer */
@@ -1254,7 +1260,7 @@ static void* plugin_get_audio_buffer(size_t *buffer_size)
     {
         plugin_buffer_handle = core_alloc_maximum(&plugin_buffer_size,
                                                   &buflib_ops_locked);
-#if defined(YP3_SL6801)
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
         /* a failed handle's data pointer is garbage (it was the plugin's
          * own load address) */
         if (plugin_buffer_handle <= 0)

@@ -339,6 +339,14 @@ dir is the current direction of the snake - 0=up, 1=right, 2=down, 3=left;
 #define SNAKE_DOWN      BUTTON_DOWN
 #define SNAKE_PLAYPAUSE (BUTTON_SELECT | BUTTON_REL)
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define SNAKE_QUIT      BUTTON_BACK
+#define SNAKE_LEFT      BUTTON_LEFT
+#define SNAKE_RIGHT     BUTTON_RIGHT
+#define SNAKE_UP        BUTTON_UP
+#define SNAKE_DOWN      BUTTON_DOWN
+#define SNAKE_PLAYPAUSE BUTTON_SELECT
+
 #elif CONFIG_KEYPAD == ECHO_R1_PAD
 #define SNAKE_QUIT      BUTTON_POWER
 #define SNAKE_LEFT      BUTTON_LEFT
@@ -379,7 +387,7 @@ dir is the current direction of the snake - 0=up, 1=right, 2=down, 3=left;
 #define SCORE_FILE PLUGIN_GAMES_DATA_DIR "/snake.score"
 #define NUM_SCORES 5
 
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
 /* Ages need -1..board area, so two bytes per cell are sufficient. */
 _Static_assert(BOARD_WIDTH * BOARD_HEIGHT + 2 <= INT16_MAX,
                "Snake board ages exceed int16_t");
@@ -613,7 +621,7 @@ static int snake_game_loop (void) {
             rb->sleep(HZ/level);
         }
 
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
         /* Paused, wait for a key: polling here never yielded, which starved
          * every other thread (the recovery watchdog reset the player). */
         button=rb->button_get(pause);

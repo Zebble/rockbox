@@ -31,7 +31,7 @@
 
 #include <ctype.h>
 
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
 /* The transposition table and history don't fit in the plugin buffer;
    GNUChess_Alloc() carves them from the audio buffer. ttblsz is a power
    of two, shrunk if the audio buffer is small. */
@@ -173,8 +173,14 @@ unsigned short killr3[maxdepth],PrVar[maxdepth];
 unsigned short PV,hint,Swag0,Swag1,Swag2,Swag3,Swag4;
 unsigned short hashkey;
 unsigned long hashbd;
+#ifdef YP4_SL6806 /* 7 KB more than fits: from the audio buffer too */
+#define HASHCODE_SIZE (2*sizeof(*hashcode))
+static struct hashval (*hashcode)[7][64];
+#else
+#define HASHCODE_SIZE 0
 struct hashval hashcode[2][7][64];
-#ifdef YP3_SL6801
+#endif
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
 struct hashentry *ttable;
 struct hashentry *ptbl;
 unsigned char *history;
@@ -2371,7 +2377,7 @@ void NewGame()  {
   withbook = true;
 }
 
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
 /* ---- Allocate the big tables from the audio buffer (stops playback) ---- */
 bool GNUChess_Alloc ( void ) {
   size_t size;
@@ -2383,10 +2389,15 @@ bool GNUChess_Alloc ( void ) {
   /* align for struct hashentry */
   if (buf)
     ALIGN_BUFFER(buf, size, sizeof(long));
-  if (!buf || size < 8192 + 256*sizeof(struct hashentry))
+  if (!buf || size < 8192 + HASHCODE_SIZE +
+                     256*sizeof(struct hashentry))
     return false;
   history = buf;
   buf += 8192; size -= 8192;
+#ifdef YP4_SL6806
+  hashcode = (void *)buf;
+  buf += HASHCODE_SIZE; size -= HASHCODE_SIZE;
+#endif
   for (ttblsz = ttblsz_max; ttblsz*sizeof(struct hashentry) > size; )
     ttblsz >>= 1;
   ttable = (struct hashentry *)buf;

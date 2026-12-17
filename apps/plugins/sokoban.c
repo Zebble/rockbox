@@ -69,8 +69,8 @@
 
 /* Use either all but code & undo of the plugin buffer for level data
  * or 128k, which ever is less */
-#if CONFIG_KEYPAD == YP3_PAD
-/* Keep the YP3 module small. */
+#if CONFIG_KEYPAD == YP3_PAD || CONFIG_KEYPAD == YP4_PAD
+/* Keep the module small. */
 #define MAX_LEVEL_DATA       0x1000
 #define MAX_LEVELS           MAX_LEVEL_DATA/70
 #define MAX_UNDOS            0x1000
@@ -764,6 +764,24 @@
 #define SOKOBAN_UNDO          (BUTTON_SELECT | BUTTON_REL)
 #define SOKOBAN_UNDO_PRE      BUTTON_SELECT
 #define SOKOBAN_UNDO_NAME     "SELECT release"
+#define SOKOBAN_REDO          (BUTTON_SELECT | BUTTON_LEFT)
+#define SOKOBAN_REDO_NAME     "SELECT+LEFT"
+#define SOKOBAN_LEVEL_REPEAT  (BUTTON_SELECT | BUTTON_RIGHT)
+#define SOKOBAN_LEVEL_REPEAT_NAME "SELECT+RIGHT"
+#define SOKOBAN_PAUSE         (BUTTON_SELECT | BUTTON_UP)
+#define SOKOBAN_PAUSE_NAME    "SELECT+UP"
+#define BUTTON_SAVE           (BUTTON_SELECT | BUTTON_DOWN)
+#define BUTTON_SAVE_NAME      "SELECT+DOWN"
+
+#elif CONFIG_KEYPAD == YP4_PAD
+#define SOKOBAN_LEFT          BUTTON_LEFT
+#define SOKOBAN_RIGHT         BUTTON_RIGHT
+#define SOKOBAN_UP            BUTTON_UP
+#define SOKOBAN_DOWN          BUTTON_DOWN
+#define SOKOBAN_MENU          BUTTON_MENU
+#define SOKOBAN_MENU_NAME     "M"
+#define SOKOBAN_UNDO          BUTTON_BACK
+#define SOKOBAN_UNDO_NAME     "BACK"
 #define SOKOBAN_REDO          (BUTTON_SELECT | BUTTON_LEFT)
 #define SOKOBAN_REDO_NAME     "SELECT+LEFT"
 #define SOKOBAN_LEVEL_REPEAT  (BUTTON_SELECT | BUTTON_RIGHT)

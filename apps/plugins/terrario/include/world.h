@@ -154,6 +154,9 @@ extern struct ItemLootTable loots[];
 static inline Tile getTile(int x, int y)
 {
 	int tileWanted = y * game.WORLD_WIDTH + x;
+	/* Rockbox port: upstream steps outside the world at its edges */
+	if(tileWanted < 0) return (Tile){TILE_NOTHING};
+	if(tileWanted >= save.tileDataSize) return (Tile){TILE_STONE};
 	if(game.HWMODE == MODE_RAM)
 	{
 		return world.tiles[tileWanted];
@@ -169,6 +172,7 @@ static inline void setTile(int x, int y, enum Tiles tile)
 {
 	int tileWanted = y * game.WORLD_WIDTH + x;
 	uint32_t *nearest;
+	if(tileWanted < 0 || tileWanted >= save.tileDataSize) return;
 
 	if(game.HWMODE == MODE_RAM)
 	{

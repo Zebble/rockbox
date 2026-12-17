@@ -7,6 +7,7 @@
 #undef strncpy
 #undef strcmp
 
+#define TR_X ((LCD_WIDTH - TR_W) / 2)
 #define TR_Y ((LCD_HEIGHT - TR_H) / 2)
 
 /* ------------------------------------------------------------- heap -- */
@@ -142,11 +143,14 @@ void dclear(int color)
 void dupdate(void)
 {
   struct frame_buffer_t *buf = (*rb->screens[SCREEN_MAIN]->current_viewport)->buffer;
-  fb_data *fb = buf->fb_ptr + TR_Y * buf->stride;
+  fb_data *fb = buf->fb_ptr + TR_Y * buf->stride + TR_X;
   for (int y = 0; y < TR_H; y++, fb += buf->stride)
     for (int x = 0; x < TR_W; x++)
       fb[x] = pal[vram[y][x]];
-  rb->lcd_update_rect(0, TR_Y, TR_W, TR_H);
+  rb->lcd_update_rect(TR_X, TR_Y, TR_W, TR_H);
+#ifndef PLUGIN_FPU
+  rb->yield();    /* making a world takes long; no other thread may use the FPU */
+#endif
 }
 
 void dpixel(int x, int y, int color)

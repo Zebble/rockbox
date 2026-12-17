@@ -14,10 +14,10 @@ CHESSBOX_OBJ := $(call c2obj, $(CHESSBOX_SRC))
 
 OTHER_SRC += $(CHESSBOX_SRC)
 
-# yp3: plugin buffer is not at a fixed address; the big engine tables come
+# yp3, yp4: plugin buffer is not at a fixed address; the big engine tables come
 # from the audio buffer instead, so build a normal .rock
 CHESSBOX_OVERLAY := $(findstring YES, $(call preprocess, $(APPSDIR)/plugins/BUILD_OVERLAY))
-ifeq ($(MODELNAME), yp3)
+ifneq ($(filter yp3 yp4,$(MODELNAME)),)
     CHESSBOX_OVERLAY :=
 endif
 
@@ -30,7 +30,7 @@ else
     ROCKS += $(CHESSBOX_OBJDIR)/chessbox.rock
 endif
 
-CHESSBOXFLAGS = $(filter-out -O%,$(PLUGINFLAGS)) -O2
+CHESSBOXFLAGS = $(filter-out -O%,$(PLUGINFLAGS)) $(if $(filter yp4,$(MODELNAME)),-Os,-O2) # yp4: -O2 does not fit
 
 $(CHESSBOX_OBJDIR)/chessbox.rock: $(CHESSBOX_OBJ)
 

@@ -288,7 +288,8 @@ void CustomArduboy::fillScreen(uint8_t color)
     :
     : "r" (sBuffer), "r" (color)
     : "r30", "r31", "r27"
-  );#else
+  );
+#else
   memset(sBuffer, color ? 0xFF : 0x00, sizeof(sBuffer));
 #endif
 

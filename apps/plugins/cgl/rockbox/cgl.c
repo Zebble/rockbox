@@ -21,8 +21,8 @@
 #include "cgl_audio.h"
 
 #ifdef YP3_PAD
-#if CONFIG_KEYPAD != YP3_PAD
-#error "cgl is written for the YP3 keypad"
+#if CONFIG_KEYPAD != YP3_PAD && CONFIG_KEYPAD != YP4_PAD
+#error "cgl is written for the YP3 and YP4 keypads"
 #endif
 #endif
 

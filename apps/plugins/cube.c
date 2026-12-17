@@ -445,6 +445,17 @@
 #define CUBE_PAUSE         (BUTTON_SELECT|BUTTON_LEFT)
 #define CUBE_HIGHSPEED     (BUTTON_SELECT|BUTTON_RIGHT)
 
+#elif (CONFIG_KEYPAD == YP4_PAD)
+#define CUBE_QUIT          BUTTON_BACK
+#define CUBE_NEXT          BUTTON_RIGHT
+#define CUBE_PREV          BUTTON_LEFT
+#define CUBE_INC           BUTTON_UP
+#define CUBE_DEC           BUTTON_DOWN
+#define CUBE_MODE_PRE      BUTTON_SELECT
+#define CUBE_MODE          (BUTTON_SELECT|BUTTON_REL)
+#define CUBE_PAUSE         BUTTON_MENU
+#define CUBE_HIGHSPEED     (BUTTON_SELECT|BUTTON_RIGHT)
+
 #else
 #error No keymap defined!
 #endif

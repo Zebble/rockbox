@@ -397,6 +397,14 @@ CONFIG_KEYPAD == SANSA_M200_PAD
 #define UP          BUTTON_UP
 #define DOWN        BUTTON_DOWN
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define QUIT        BUTTON_BACK
+#define LEFT        BUTTON_LEFT
+#define RIGHT       BUTTON_RIGHT
+#define SELECT      BUTTON_SELECT
+#define UP          BUTTON_UP
+#define DOWN        BUTTON_DOWN
+
 #else
 #error No keymap defined!
 #endif
@@ -1523,6 +1531,8 @@ static int brickmania_help(void)
         "STOP:",
 #elif CONFIG_KEYPAD == YP3_PAD
         "Hold SELECT:",
+#elif CONFIG_KEYPAD == YP4_PAD
+        "BACK:",
 #else
         "POWER:",
 #endif

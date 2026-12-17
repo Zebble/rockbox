@@ -101,7 +101,7 @@ enum plugin_status plugin__start(const void *param)
      * may read garbage */
     rb->commit_dcache();
 
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
     {   /* C++ static constructors (kept by plugin.lds) */
         extern void (*__plugin_init_array_start[])(void);
         extern void (*__plugin_init_array_end[])(void);

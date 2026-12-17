@@ -180,7 +180,7 @@ static void dice_print(struct dices* dice, struct screen* display){
 }
 
 static bool dice_menu(struct dices * dice) {
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
     int selection = 0;  /* do_menu opens on it: not on a stray item */
 #else
     int selection;

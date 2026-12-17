@@ -19,6 +19,7 @@
 #include "lib/hint_strip.h"
 
 #define S3LRB_W 128
+#define S3LRB_X ((LCD_WIDTH - S3LRB_W) / 2)
 #define S3LRB_H 128
 
 #if LCD_PIXELFORMAT == RGB565SWAPPED
@@ -207,8 +208,8 @@ static bool s3lrb_play(void)
     last = now;
     demo_frame(keys, dt < 10 ? 10 : (dt > 100 ? 100 : dt));
 
-    rb->lcd_bitmap(s3lrb_fb, 0, 0, S3LRB_W, S3LRB_H);
-    rb->lcd_update_rect(0, 0, S3LRB_W, S3LRB_H);
+    rb->lcd_bitmap(s3lrb_fb, S3LRB_X, 0, S3LRB_W, S3LRB_H);
+    rb->lcd_update_rect(S3LRB_X, 0, S3LRB_W, S3LRB_H);
 
     frames++;
     if (now - fps_t >= HZ)

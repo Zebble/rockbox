@@ -47,8 +47,12 @@
 - [ ] LCD: wait for the DMA on its IRQ (now polled), backlight PWM
 - [x] Software return to ROM USB (2026-12-14): drop SOFTCONN, ROM context, loop on the ROM probe 0x3cbec.
       3/3 returns, ~2 s. Strap-pad drive does NOT work (ROM re-muxes pad 1.9)
-- [ ] Return on a hang: the watchdog resets into Rockbox, not the host (a chip reset boots flash:
-      needs a FIRM stub or PMU path); a watchdog reset leaves no expiry to see at the next boot
+- [ ] Return on a hang, untested (2026-12-17, dev-yp4.c): a reset during the host's run is seen at the
+      next boot ("Y4DR" in the run config word) and that boot goes back to ROM USB with the log; with
+      the tick alive but no thread running, hang_tick logs the thread and its pc 20 s after the
+      run's time and goes back. The first did NOT work for a real crash (terrario): the player came
+      up as a USB disk, the host got nothing. Not known: does SRAM survive that reset (try
+      hang=irqoff), or was it not the watchdog
 - [ ] Main (apps) build from SRAM: fits? (1 MiB SRAM, no XIP setup yet)
 - [ ] Keys: ladder ADC (channels 0, 2, 3, 9) and M on pad 1.9
 - [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback
@@ -162,6 +166,21 @@
       stopped before power-off, reboot, return to ROM and the panic wait. hang=irqoff resets
       into Rockbox through the stock bootloader. IRQ mode is no use: a hang with interrupts off
       never takes it, so a dev run on a hang ends as "no return" with the player in Rockbox
+- [x] Plugins (2026-12-17): 491 built, all in the 128 KB shared with the codecs. Starting one stops
+      music. Back quits and M is the menu; the game packs (arduboy, pokitto, gamebuino, ...) use
+      hold SELECT+UP. `make zip` leaves out the data files some need (anarch, terrario, pokitto,
+      ...): lay the card out with `tools/yp3/rocks.sh build/yp4-release OUT`. Dev run option
+      `plugin=PATH [PARAMETER]` starts one (a dev build needs dev .rock files: exact module API)
+- [ ] Plugins out: too big for the arena or needing an overlay (rockboy, zxbox, goban, pictureflow,
+      doom/duke3d/quake/wolf3d, pacbox, sgt-loopy, sgt-pearl), no RTC (gotchi), others (fire,
+      rocklife, rockpaint)
+- [ ] Terrario is out (SUBDIRS): in 2 of 4 runs after "New game" the player reset within 80 s, no log.
+      Not it: stack (~1 KB), writes outside the world (fixed, clean under ASan on a PC with the
+      game's own heap and drawing). Find it: it may be a fault other plugins can hit
+- [ ] Pokitto data: the upstream repositories are not fetched here (pokitto/tools/fetch_upstream.sh), so
+      darkritual, spacecab, abbaye, galaxyfighter, leword, roadtrip, scopa and stackshift lack
+      pictures or levels (taken off the card) and nine more have no sound
+- [ ] Plugins tried on the player so far: about 20 of 491 (one or two per pack, and the text viewer)
 - [x] `make zip` builds: the codecs that don't fit are out of the YP4's list (codecs/SOURCES)
 - [x] AAC (LC) runs from flash (XIP, flash 0x100000-0x1bb000; arb writes the area with the core):
       stereo 256k and mono 64k play in real time, PCM ring 75-88% full (2026-12-15)

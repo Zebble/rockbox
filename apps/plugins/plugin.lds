@@ -214,7 +214,7 @@ SECTIONS
     .data :
     {
         *(.data*)
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
         /* C++ static constructors, run by plugin_crt0.c */
         . = ALIGN(4);
         __plugin_init_array_start = .;

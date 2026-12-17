@@ -275,6 +275,12 @@ struct battery_tables_t {
 #define BATTERY_ON_TXT  "SELECT - start"
 #define BATTERY_OFF_TXT "Long SELECT"
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define BATTERY_ON      BUTTON_SELECT
+#define BATTERY_OFF     BUTTON_BACK
+#define BATTERY_ON_TXT  "SELECT - start"
+#define BATTERY_OFF_TXT "BACK"
+
 #else
 #error "No keymap defined!"
 #endif

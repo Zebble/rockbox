@@ -52,7 +52,11 @@ static const struct button_mapping *plugin_contexts[] = { pla_main_ctx };
 #define LCD_CENTER_Y (LCD_HEIGHT/2)
 #define Z_MAX_DIST 100
 
+#if PLUGIN_BUFFER_SIZE <= 0x20000 && (LCD_WIDTH*LCD_HEIGHT > 20000)
+#define MAX_STARS 4000 /* what fits */
+#else
 #define MAX_STARS (LCD_WIDTH*LCD_HEIGHT*20)/100
+#endif
 #define INIT_STARS 200
 #define STARFIELD_INCREASE_STEP 50
 #define INIT_SPACE_SPEED 1

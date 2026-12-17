@@ -51,6 +51,7 @@ for cf in "$SRC"/*/CARDFILES; do
         esac
         to=$OUT/.rockbox/rocks/$to
         if [ -d "$from" ]; then          # a directory's contents merge into $to
+            [ -n "$(ls -A "$from")" ] || echo "rocks.sh: $name: no data in $from (upstream not fetched?)" >&2
             mkdir -p "$to"
             cp -r "$from/." "$to"
         elif [ -f "$from" ]; then

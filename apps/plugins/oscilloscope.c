@@ -599,6 +599,19 @@
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
 /* Not enough plugin RAM for waveform view */
 
+#elif (CONFIG_KEYPAD == YP4_PAD)
+#define OSCILLOSCOPE_QUIT            BUTTON_BACK
+#define OSCILLOSCOPE_DRAWMODE_PRE    BUTTON_SELECT
+#define OSCILLOSCOPE_DRAWMODE        (BUTTON_SELECT | BUTTON_REL)
+#define OSCILLOSCOPE_ORIENTATION     (BUTTON_SELECT | BUTTON_LEFT)
+#define OSCILLOSCOPE_ADVMODE         (BUTTON_SELECT | BUTTON_DOWN)
+#define OSCILLOSCOPE_PAUSE           BUTTON_MENU
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
+/* Not enough plugin RAM for waveform view */
+
 #else
 #error No keymap defined!
 #endif

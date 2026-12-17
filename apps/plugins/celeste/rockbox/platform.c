@@ -99,7 +99,8 @@ static void input_event(int raw)
     unsigned base=(unsigned)raw&~(BUTTON_REL|BUTTON_REPEAT);
     bool rel=raw&BUTTON_REL,repeat=raw&BUTTON_REPEAT;
     unsigned long now=*rb->current_tick;
-#if defined(YP3_PAD) && CONFIG_KEYPAD == YP3_PAD
+#if defined(YP3_PAD) && \
+    (CONFIG_KEYPAD == YP3_PAD || CONFIG_KEYPAD == YP4_PAD)
     /* Chords (e.g. UP|RIGHT for a diagonal jump) arrive as one event:
        handle each key on its own; a key already held is not pressed again
        (that would add a jump or a double-tap dash). */

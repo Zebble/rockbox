@@ -38,16 +38,20 @@ static void _rb_store_save(void)
   }
 }
 
+/* 64x64, as large as the width takes: 2 on 128 pixels, 3 on 240 */
+#define SAFRB_SCALE (LCD_WIDTH / SAF_SCREEN_WIDTH)
+#define SAFRB_X ((LCD_WIDTH - SAFRB_SCALE * SAF_SCREEN_WIDTH) / 2)
+
 static void _rb_draw_strip(void)
 {
   hint_strip_draw(SAFRB_HINT "|Sel=A  Sel+Left/Right=B|Sel+Down=C|Hold Sel+Up=menu",
-                  2 * SAF_SCREEN_HEIGHT);
+                  SAFRB_SCALE * SAF_SCREEN_HEIGHT);
   rb->lcd_update();
 }
 
 static void _rb_present(void)
 {
-  static fb_data row[2 * SAF_SCREEN_WIDTH];
+  static fb_data row[SAFRB_SCALE * SAF_SCREEN_WIDTH];
   const uint8_t *s = _rb_screen;
 
   for (int y = 0; y < SAF_SCREEN_HEIGHT; ++y)
@@ -55,14 +59,16 @@ static void _rb_present(void)
     for (int x = 0; x < SAF_SCREEN_WIDTH; ++x)
     {
       fb_data c = _rb_palette[*s++];
-      row[2 * x] = c;
-      row[2 * x + 1] = c;
+      for (int i = 0; i < SAFRB_SCALE; ++i)
+        row[SAFRB_SCALE * x + i] = c;
     }
-    rb->lcd_bitmap(row, 0, 2 * y, 2 * SAF_SCREEN_WIDTH, 1);
-    rb->lcd_bitmap(row, 0, 2 * y + 1, 2 * SAF_SCREEN_WIDTH, 1);
+    for (int i = 0; i < SAFRB_SCALE; ++i)
+      rb->lcd_bitmap(row, SAFRB_X, SAFRB_SCALE * y + i,
+                     SAFRB_SCALE * SAF_SCREEN_WIDTH, 1);
   }
 
-  rb->lcd_update_rect(0, 0, 2 * SAF_SCREEN_WIDTH, 2 * SAF_SCREEN_HEIGHT);
+  rb->lcd_update_rect(SAFRB_X, 0, SAFRB_SCALE * SAF_SCREEN_WIDTH,
+                      SAFRB_SCALE * SAF_SCREEN_HEIGHT);
 }
 
 static void _rb_handle_event(int ev)

@@ -395,6 +395,15 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define PUZZLE_SHUFFLE  (BUTTON_SELECT | BUTTON_LEFT)
 #define PUZZLE_PICTURE  (BUTTON_SELECT | BUTTON_RIGHT)
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define PUZZLE_QUIT     BUTTON_BACK
+#define PUZZLE_LEFT     BUTTON_LEFT
+#define PUZZLE_RIGHT    BUTTON_RIGHT
+#define PUZZLE_UP       BUTTON_UP
+#define PUZZLE_DOWN     BUTTON_DOWN
+#define PUZZLE_SHUFFLE  BUTTON_MENU
+#define PUZZLE_PICTURE  (BUTTON_SELECT | BUTTON_RIGHT)
+
 #else
 #error No keymap defined!
 #endif
@@ -935,6 +944,10 @@ enum plugin_status plugin_start(
         rb->lcd_putsxy(0, 18, "Long [SELECT] stop");
         rb->lcd_putsxy(0, 28, "[SEL+LEFT] shuffle");
         rb->lcd_putsxy(0, 38, "[SEL+RIGHT] pic");
+#elif CONFIG_KEYPAD == YP4_PAD
+        rb->lcd_putsxy(0, 18, "[BACK] to stop");
+        rb->lcd_putsxy(0, 28, "[M] shuffle");
+        rb->lcd_putsxy(0, 38, "[SELECT+RIGHT] change pic");
 #endif
 #ifdef HAVE_TOUCHSCREEN
         rb->lcd_putsxy(0, 18, PUZZLE_QUIT_TEXT " to stop");

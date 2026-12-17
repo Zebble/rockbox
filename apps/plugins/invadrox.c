@@ -29,7 +29,10 @@
 #include "lib/helper.h"
 
 /* bitmaps */
+#ifndef YP4_SL6806 /* a full-screen bitmap does not fit its plugin buffer */
+#define HAVE_BACKGROUND
 #include "pluginbitmaps/invadrox_background.h"
+#endif
 
 /* get dimensions for later use from the bitmaps */
 #include "pluginbitmaps/invadrox_aliens.h"
@@ -310,6 +313,13 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define LEFT  BUTTON_LEFT
 #define RIGHT BUTTON_RIGHT
 #define FIRE  BUTTON_A
+
+#elif CONFIG_KEYPAD == YP4_PAD
+
+#define QUIT  BUTTON_BACK
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_SELECT
 
 #else
     #error INVADROX: Unsupported keypad
@@ -610,13 +620,15 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define MAX_Y 18
 
 
-#elif (LCD_WIDTH == 240) && ((LCD_HEIGHT == 320) || (LCD_HEIGHT == 400))
+#elif (LCD_WIDTH == 240) && \
+      ((LCD_HEIGHT == 296) || (LCD_HEIGHT == 320) || (LCD_HEIGHT == 400))
 
 /* Gigabeat: 240x320x16
  * ======================
  * X: 8p padding at left/right gives 224p playfield in middle.
  *    10p "border" gives 204p actual playfield. UFO use full 224p.
- * Y: Use bottom 240p for playfield and top 80 pixels for logo.
+ * Y: Use bottom 240p for playfield and top 80 pixels for logo
+ *    (YP4, 240x296: 56 blank pixels).
  *
  * MAX_X = (204 - 12) / 2 - 1 = 95
  *
@@ -643,7 +655,11 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define ALIEN_START_Y (UFO_Y + 3 * ALIEN_HEIGHT)
 /* Redefine SCORE_Y */
 #undef SCORE_Y
+#if LCD_HEIGHT == 296
+#define SCORE_Y 56
+#else
 #define SCORE_Y 80
+#endif
 #define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH)
 #define SCORENUM_Y (SCORE_Y + 2 * (FONT_HEIGHT + 1) + 1)
 #define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 5 * NUM_SPACING)
@@ -1633,7 +1649,9 @@ static void move_ufo(void)
 
 static void draw_background(void)
 {
-#if BMPWIDTH_invadrox_background < LCD_WIDTH
+#ifndef HAVE_BACKGROUND
+    rb->lcd_clear_display();
+#elif BMPWIDTH_invadrox_background < LCD_WIDTH
     /* a narrower background, centred like the playfield */
     rb->lcd_clear_display();
     rb->lcd_bitmap(invadrox_background,

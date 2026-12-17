@@ -13,7 +13,8 @@ clock
 xworld
 
 /* for duke3d, wolf3d and quake */
-#if (PLUGIN_BUFFER_SIZE > 0x14000) && (CONFIG_PLATFORM & (PLATFORM_NATIVE|PLATFORM_HOSTED)) && (defined(CPU_ARM) || defined(CPU_MIPS)) && !defined(RG_NANO)
+#if (PLUGIN_BUFFER_SIZE > 0x14000) && (CONFIG_PLATFORM & (PLATFORM_NATIVE|PLATFORM_HOSTED)) && (defined(CPU_ARM) || defined(CPU_MIPS)) && !defined(RG_NANO) \
+    && !defined(YP4_SL6806) /* does not fit 128 KB */
 sdl
 #endif
 
@@ -21,6 +22,7 @@ puzzles
 #endif
 
 #if    (CONFIG_KEYPAD != SANSA_M200_PAD) /* not enough buttons */ \
+    && !defined(YP4_SL6806) /* no overlay loaders: SOURCES */ \
     && (CONFIG_KEYPAD != HM60X_PAD) /* not enough buttons */ \
     && (LCD_PIXELFORMAT != HORIZONTAL_PACKING) /* TODO */ \
     && (LCD_PIXELFORMAT != VERTICAL_INTERLEAVED) /* TODO */ \
@@ -43,10 +45,12 @@ fractals
 imageviewer
 sudoku
 reversi
+#ifndef YP4_SL6806 /* no overlay loaders: SOURCES */
 goban
+#endif
 frotz
 
-#ifndef OLYMPUS_MROBE_500
+#if !defined(OLYMPUS_MROBE_500) && !defined(YP4_SL6806)
 #if PLUGIN_BUFFER_SIZE > 0x40000 || PLUGIN_BUFFER_SIZE <= 0x20000 /* overlay */
 zxbox
 #endif
@@ -56,7 +60,9 @@ zxbox
 #if defined(HAVE_LCD_COLOR) && ( (LCD_HEIGHT >= 90 && LCD_WIDTH >=116) \
                               || (LCD_HEIGHT >= 96 && LCD_WIDTH >=75) ) \
  || defined(IRIVER_H100_SERIES) || defined(IAUDIO_M5)
+#ifndef YP4_SL6806 /* does not fit 128 KB */
 pacbox
+#endif
 #endif
 
 #if (defined(HAVE_LCD_COLOR) || defined(MROBE_100) || defined(SANSA_CLIPPLUS) \
@@ -125,8 +131,12 @@ pokitto
 fxdemos
 gamebuino
 prizmracing
+#ifndef YP4_SL6806 /* resets the player now and then, cause unknown (docs/yp4/TODO.md) */
 terrario
+#endif
+#if CONFIG_RTC
 gotchi
+#endif
 ebt
 rumblo
 #if LCD_HEIGHT >= 160

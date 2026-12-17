@@ -30,6 +30,9 @@ static const struct button_mapping yp3_context[]={
 #define MAIN_CONTEXT yp3_context
 #else
 #define MAIN_CONTEXT pla_main_ctx
+#ifdef BUTTON_SELECT
+#define PORT_CENTER_BUTTON BUTTON_SELECT
+#endif
 #endif
 static const struct button_mapping *const maps[]={MAIN_CONTEXT,
 #ifdef HAVE_REMOTE_LCD
@@ -182,7 +185,8 @@ static void input_event(int raw)
     unsigned base=(unsigned)raw&~(BUTTON_REL|BUTTON_REPEAT);
     bool release=raw&BUTTON_REL,repeat=raw&BUTTON_REPEAT;
     unsigned long now=*rb->current_tick;
-#if defined(YP3_PAD) && CONFIG_KEYPAD == YP3_PAD
+#if defined(YP3_PAD) && \
+    (CONFIG_KEYPAD == YP3_PAD || CONFIG_KEYPAD == YP4_PAD)
     /* Chords (e.g. UP|LEFT: walk while turning) arrive as one event:
        handle each key on its own; a key already held is not pressed again
        (that would add a double-tap action). */

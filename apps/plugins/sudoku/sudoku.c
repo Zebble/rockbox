@@ -172,8 +172,8 @@ static const char default_game[9][9] =
 #define MARK_SPACE  1   /* Pixels between two marks */
 #define MARK_SIZE   4   /* Mark width and height */
 
-#elif (LCD_HEIGHT>=320) && (LCD_WIDTH>=240)
-/* Gigabeat - 240x320, 9 cells @ 24x24 with 14 border lines */
+#elif (LCD_HEIGHT>=296) && (LCD_WIDTH>=240)
+/* Gigabeat - 240x320, YP4 - 240x296, 9 cells @ 24x24 with 14 border lines */
 #define MARK_OFFS   1   /* Pixels between border and mark */
 #define MARK_SPACE  2   /* Pixels between two marks */
 #define MARK_SIZE   6   /* Mark width and height */

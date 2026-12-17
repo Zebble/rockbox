@@ -451,6 +451,16 @@
 #define PACMAN_COIN     BUTTON_SELECT
 #define PACMAN_MENU     (BUTTON_SELECT | BUTTON_LEFT)
 
+#elif CONFIG_KEYPAD == YP4_PAD
+
+#define PACMAN_UP       BUTTON_UP
+#define PACMAN_DOWN     BUTTON_DOWN
+#define PACMAN_LEFT     BUTTON_LEFT
+#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_1UP      BUTTON_SELECT
+#define PACMAN_COIN     BUTTON_SELECT
+#define PACMAN_MENU     BUTTON_MENU
+
 #else
 
 #error Keymap not defined!

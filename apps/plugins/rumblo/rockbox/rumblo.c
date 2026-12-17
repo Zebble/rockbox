@@ -15,7 +15,7 @@
 #include "view.h"
 #include "assets.h"
 
-#define ARENA_X 0
+#define ARENA_X ((LCD_WIDTH - VIEW_W) / 2)
 #define ARENA_Y 8
 #define FRAME_TICKS (HZ / 20)
 #define PAUSE_TICKS HZ     /* Select+Up held 1 s, however slow the frames */
@@ -127,7 +127,7 @@ static void banner(const char *s)
     rb->lcd_bitmap((const fb_data *)frame, ARENA_X, ARENA_Y, VIEW_W, VIEW_H);
     rb->lcd_set_foreground(LCD_WHITE);
     rb->lcd_set_drawmode(DRMODE_FG);
-    rb->lcd_putsxy(48, ARENA_Y + 40, s);
+    rb->lcd_putsxy(ARENA_X + 48, ARENA_Y + 40, s);
     rb->lcd_set_drawmode(DRMODE_SOLID);
     rb->lcd_update();
 }

@@ -224,6 +224,12 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define ACTION2     BUTTON_UP
 #define ACTIONTEXT  "SELECT"
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define QUIT        BUTTON_BACK
+#define ACTION      BUTTON_SELECT
+#define ACTION2     BUTTON_UP
+#define ACTIONTEXT  "SELECT"
+
 #elif !defined(HAVE_TOUCHSCREEN)
 #error No keymap defined!
 #endif

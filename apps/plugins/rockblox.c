@@ -504,6 +504,15 @@
 #define ROCKBLOX_DROP   (BUTTON_SELECT | BUTTON_REL)
 #define ROCKBLOX_DROP_PRE BUTTON_SELECT
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define ROCKBLOX_OFF    BUTTON_BACK
+#define ROCKBLOX_LEFT   BUTTON_LEFT
+#define ROCKBLOX_RIGHT  BUTTON_RIGHT
+#define ROCKBLOX_ROTATE_CW BUTTON_UP
+#define ROCKBLOX_ROTATE_CCW BUTTON_MENU
+#define ROCKBLOX_DOWN   BUTTON_DOWN
+#define ROCKBLOX_DROP   BUTTON_SELECT
+
 #elif CONFIG_KEYPAD == ECHO_R1_PAD
 
 #define ROCKBLOX_OFF           BUTTON_POWER
@@ -649,6 +658,24 @@
 #define HIGH_LABEL_X   172
 #define HIGH_SCORE_Y   163
 #define HIGH_LEVEL_Y   172
+
+#elif (LCD_WIDTH == 240) && (LCD_HEIGHT == 296)
+
+/* no bitmap: a full-screen one does not fit the YP4's 128 KB plugin buffer */
+#define PLAIN_BACKGROUND
+#define BLOCK_WIDTH 14
+#define BLOCK_HEIGHT 14
+#define BOARD_X 8
+#define BOARD_Y 8
+#define PREVIEW_X 164
+#define PREVIEW_Y 218
+#define LABEL_X 160
+#define SCORE_Y 36
+#define LEVEL_Y 66
+#define LINES_Y 96
+#define HIGH_LABEL_X 160
+#define HIGH_SCORE_Y 126
+#define HIGH_LEVEL_Y 136
 
 #elif (LCD_WIDTH == 240) && (LCD_HEIGHT == 240)
 
@@ -855,8 +882,12 @@ extern const fb_data rockblox_background[];
  * layout is a smaller one centred */
 static void draw_background(void)
 {
-#if defined(YP3_SL6801) && LCD_DEPTH == 1
-    /* Avoid a full-screen bitmap in the small monochrome game overlay. */
+#if (defined(YP3_SL6801) && LCD_DEPTH == 1) || defined(PLAIN_BACKGROUND)
+    /* Avoid a full-screen bitmap in a small plugin buffer. */
+#if LCD_DEPTH >= 2
+    rb->lcd_set_foreground(LCD_BLACK);
+    rb->lcd_set_background(LCD_WHITE);
+#endif
     rb->lcd_clear_display();
     rb->lcd_drawrect(BOARD_X - 1, BOARD_Y - 1,
                     BLOCK_WIDTH * 10 + 2, BLOCK_HEIGHT * 20 + 2);

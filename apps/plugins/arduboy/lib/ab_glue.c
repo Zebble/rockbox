@@ -10,7 +10,17 @@
 
 #define SCREEN_W 128
 #define SCREEN_H 64
-#define OFFSET_Y ((LCD_HEIGHT - SCREEN_H) / 2)
+/* The view: 128x64, or on a wide screen 15/8 of it, 240x120 (a page of 8
+ * rows becomes 15), and centred */
+#if LCD_WIDTH >= 240 && LCD_HEIGHT >= 120
+#define VIEW_NUM 15
+#else
+#define VIEW_NUM 8
+#endif
+#define VIEW_W (SCREEN_W * VIEW_NUM / 8)
+#define VIEW_H (SCREEN_H * VIEW_NUM / 8)
+#define OFFSET_X ((LCD_WIDTH - VIEW_W) / 2)
+#define OFFSET_Y ((LCD_HEIGHT - VIEW_H) / 2)
 
 extern void exit(int status);
 extern int rb_atexit(void (*fn)(void));
@@ -41,6 +51,9 @@ static struct {
 static fb_data fg_color, bg_color, mid_color;
 static uint8_t prev_buf[SCREEN_W * SCREEN_H / 8];
 static fb_data line_buf[SCREEN_W * 8];
+#if VIEW_NUM != 8
+static fb_data view_buf[VIEW_W * VIEW_NUM];
+#endif
 
 static void apply_palette(void)
 {
@@ -431,8 +444,24 @@ next:   ;
 
 static void draw_background(void)
 {
-    hint_strip_draw(ab_game.hint, OFFSET_Y + SCREEN_H);
+    hint_strip_draw(ab_game.hint, OFFSET_Y + VIEW_H);
     rb->lcd_update();
+}
+
+/* A page of 8 rows from line_buf to the LCD's framebuffer */
+static void put_page(int page)
+{
+#if VIEW_NUM != 8
+    fb_data *d = view_buf;
+    for (int y = 0; y < VIEW_NUM; y++) {
+        const fb_data *s = line_buf + y * 8 / VIEW_NUM * SCREEN_W;
+        for (int x = 0; x < VIEW_W; x++)
+            *d++ = s[x * 8 / VIEW_NUM];
+    }
+    rb->lcd_bitmap(view_buf, OFFSET_X, OFFSET_Y + page * VIEW_NUM, VIEW_W, VIEW_NUM);
+#else
+    rb->lcd_bitmap(line_buf, OFFSET_X, OFFSET_Y + page * 8, SCREEN_W, 8);
+#endif
 }
 
 /* A game that fakes grey by alternating dither patterns frame to frame sets
@@ -459,11 +488,11 @@ void ab_present(const uint8_t *buf, int invert)
             for (int k = 0; k < 8; k++, b >>= 1, p >>= 1, d += SCREEN_W)
                 *d = lut[((b & 1) << 1) | (p & 1)];
         }
-        rb->lcd_bitmap(line_buf, 0, OFFSET_Y + page * 8, SCREEN_W, 8);
+        put_page(page);
     }
     if (ab_game.blend)
         rb->memcpy(prev_buf, buf, sizeof(prev_buf));
-    rb->lcd_update_rect(0, OFFSET_Y, SCREEN_W, SCREEN_H);
+    rb->lcd_update_rect(OFFSET_X, OFFSET_Y, VIEW_W, VIEW_H);
     ab_pump();
 }
 
@@ -486,9 +515,9 @@ void ab_present_gray(const uint8_t *lo, const uint8_t *hi, int levels)
             for (int k = 0; k < 8; k++, a >>= 1, b >>= 1, d += SCREEN_W)
                 *d = lut[((b & 1) << 1) | (a & 1)];
         }
-        rb->lcd_bitmap(line_buf, 0, OFFSET_Y + page * 8, SCREEN_W, 8);
+        put_page(page);
     }
-    rb->lcd_update_rect(0, OFFSET_Y, SCREEN_W, SCREEN_H);
+    rb->lcd_update_rect(OFFSET_X, OFFSET_Y, VIEW_W, VIEW_H);
     ab_pump();
 }
 

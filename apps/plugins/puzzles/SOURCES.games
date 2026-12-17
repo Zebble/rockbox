@@ -11,7 +11,7 @@ src/guess.c
 src/inertia.c
 src/keen.c
 src/lightup.c
-#if PLUGIN_BUFFER_SIZE > 0x14000
+#if PLUGIN_BUFFER_SIZE > 0x14000 && !defined(YP4_SL6806) /* too big */
 src/loopy.c
 #endif
 src/magnets.c
@@ -22,7 +22,7 @@ src/net.c
 src/netslide.c
 src/palisade.c
 src/pattern.c
-#if PLUGIN_BUFFER_SIZE > 0x14000
+#if PLUGIN_BUFFER_SIZE > 0x14000 && !defined(YP4_SL6806) /* too big */
 src/pearl.c
 #endif
 src/pegs.c

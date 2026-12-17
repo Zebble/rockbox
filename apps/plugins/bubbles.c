@@ -115,7 +115,10 @@ enum {
 
 /* external bitmaps */
 #ifdef HAVE_LCD_COLOR
+#ifndef YP4_SL6806 /* a full-screen bitmap does not fit its plugin buffer */
+#define HAVE_BACKGROUND
 #include "pluginbitmaps/bubbles_background.h"
+#endif
 #endif
 #include "pluginbitmaps/bubbles_bubble.h"
 #include "pluginbitmaps/bubbles_emblem.h"
@@ -196,7 +199,8 @@ enum {
 #define NEXT_BB_Y       200
 
 /* 22x22 bubbles (Gigabeat, Onda VX747) */
-#elif ((LCD_HEIGHT == 320) || (LCD_HEIGHT == 400)) && (LCD_WIDTH == 240)
+#elif ((LCD_HEIGHT == 296) || (LCD_HEIGHT == 320) || (LCD_HEIGHT == 400)) && \
+      (LCD_WIDTH == 240)
 #define XOFS          64
 #define MAX_FPS       30
 
@@ -1560,7 +1564,7 @@ static void bubbles_drawboard(struct game_context* bb) {
     h = rb->font_get(font)->height + 1;
 #endif
     /* draw background */
-#ifdef HAVE_LCD_COLOR
+#ifdef HAVE_BACKGROUND
 #ifdef LAYOUT_X
     /* the layout's background, centred */
     rb->lcd_bitmap(bubbles_background, LAYOUT_X, 0,

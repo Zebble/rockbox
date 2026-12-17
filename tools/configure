@@ -4164,7 +4164,7 @@ fi
     memory=1 # low-memory feature bucket; SRAM is 1 MiB
     armcortexm4cc
     appextra=""
-    plugins="no"
+    plugins="yes"
     tool="cp "
     boottool="cp "
     output="rockbox.yp4"

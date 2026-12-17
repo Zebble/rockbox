@@ -47,7 +47,7 @@ extern struct GameRec GameList[MAX_GAME_CNT];
 /* ---- The beginning of a GNUChess v2 APIfication ---- */
 void SetTimeControl(void);
 void GNUChess_Initialize(void);
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
 bool GNUChess_Alloc(void);
 #endif
 int  VerifyMove(short player, char s[],short iop,unsigned short *mv, char *move_buffer);

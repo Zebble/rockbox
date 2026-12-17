@@ -26,6 +26,13 @@
 
 #define HINT_STRIP_FG    LCD_RGBPACK(150, 146, 136)
 #define HINT_STRIP_LINE  9      /* FONT_SYSFIXED height + 1 */
+#ifdef YP4_SL6806               /* rounded screen corners */
+#define HINT_STRIP_X     18
+#define HINT_STRIP_BELOW 8
+#else
+#define HINT_STRIP_X     2
+#define HINT_STRIP_BELOW 0
+#endif
 
 /* Clear the whole screen to black, then draw hint lines ('|' or '\n'
  * separated) bottom-aligned, but never above y_min (the bottom of the
@@ -43,7 +50,7 @@ static inline void hint_strip_draw(const char *hint, int y_min)
         for (const char *p = hint; *p; p++)
             if (*p == '|' || *p == '\n')
                 lines++;
-        int y = LCD_HEIGHT - lines * HINT_STRIP_LINE;
+        int y = LCD_HEIGHT - HINT_STRIP_BELOW - lines * HINT_STRIP_LINE;
         if (y < y_min + 1)
             y = y_min + 1;
         while (*hint && y + HINT_STRIP_LINE - 1 <= LCD_HEIGHT) {
@@ -54,7 +61,7 @@ static inline void hint_strip_draw(const char *hint, int y_min)
                 n++;
             rb->memcpy(line, hint, n);
             line[n] = '\0';
-            rb->lcd_putsxy(2, y, (const unsigned char *)line);
+            rb->lcd_putsxy(HINT_STRIP_X, y, (const unsigned char *)line);
             y += HINT_STRIP_LINE;
             hint += n;
             if (*hint == '|' || *hint == '\n')

@@ -657,6 +657,20 @@ enum {
 #define BJACK_RIGHT         BUTTON_RIGHT
 #define BJACK_LEFT          BUTTON_LEFT
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define BJACK_SELECT_NAME   "SELECT release"
+#define BJACK_STAY_NAME     "M"
+#define BJACK_QUIT_NAME     "BACK"
+#define BJACK_DOUBLE_NAME   "SELECT+DOWN"
+#define BJACK_SELECT        (BUTTON_SELECT | BUTTON_REL)
+#define BJACK_QUIT          BUTTON_BACK
+#define BJACK_STAY          BUTTON_MENU
+#define BJACK_DOUBLEDOWN    (BUTTON_SELECT | BUTTON_DOWN)
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
 #else
 #error No keymap defined!
 #endif

@@ -816,6 +816,24 @@ CONFIG_KEYPAD == MROBE500_PAD
 #   define HK_CUR2STACK     "SELECT+UP"
 #   define HK_REM2STACK     "SELECT+RIGHT"
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#   define SOL_QUIT         BUTTON_BACK
+#   define SOL_UP           BUTTON_UP
+#   define SOL_DOWN         BUTTON_DOWN
+#   define SOL_LEFT         BUTTON_LEFT
+#   define SOL_RIGHT        BUTTON_RIGHT
+#   define SOL_MOVE_PRE     BUTTON_SELECT
+#   define SOL_MOVE         (BUTTON_SELECT | BUTTON_REL)
+#   define SOL_DRAW         BUTTON_MENU
+#   define SOL_REM2CUR      (BUTTON_SELECT | BUTTON_LEFT)
+#   define SOL_CUR2STACK    (BUTTON_SELECT | BUTTON_UP)
+#   define SOL_REM2STACK    (BUTTON_SELECT | BUTTON_RIGHT)
+#   define HK_MOVE          "SELECT release"
+#   define HK_DRAW          "M"
+#   define HK_REM2CUR       "SELECT+LEFT"
+#   define HK_CUR2STACK     "SELECT+UP"
+#   define HK_REM2STACK     "SELECT+RIGHT"
+
 #else
 #error No keymap defined!
 #endif

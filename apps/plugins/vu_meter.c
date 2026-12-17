@@ -502,6 +502,17 @@
 #define LABEL_MENU "SELECT"
 #define LABEL_VOLUME "UP/DOWN"
 
+#elif CONFIG_KEYPAD == YP4_PAD
+#define VUMETER_QUIT BUTTON_BACK
+#define VUMETER_HELP (BUTTON_SELECT | BUTTON_LEFT)
+#define VUMETER_MENU BUTTON_MENU
+#define VUMETER_UP BUTTON_UP
+#define VUMETER_DOWN BUTTON_DOWN
+#define LABEL_HELP "SELECT + LEFT"
+#define LABEL_QUIT "BACK"
+#define LABEL_MENU "M"
+#define LABEL_VOLUME "UP/DOWN"
+
 #else
 #error No keymap defined!
 #endif
@@ -685,7 +696,7 @@ static void change_volume(int delta) {
 
 static bool vu_meter_menu(void)
 {
-#ifdef YP3_SL6801
+#if defined(YP3_SL6801) || defined(YP4_SL6806)
     int selection = 0;  /* do_menu opens on it: not on a stray item */
 #else
     int selection;

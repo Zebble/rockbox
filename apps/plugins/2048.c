@@ -40,7 +40,9 @@
 #include "lib/pluginlib_actions.h"
 #include "lib/pluginlib_exit.h"
 
+#ifndef YP4_SL6806 /* a plain colour, and too big for its plugin buffer */
 #include "pluginbitmaps/_2048_background.h"
+#endif
 #include "pluginbitmaps/_2048_tiles.h"
 
 /* some constants */
@@ -339,9 +341,14 @@ static void draw(void)
 
     /* draw the background */
 
+#ifdef YP4_SL6806
+    rb->lcd_set_foreground(BOARD_BACKGROUND);
+    rb->lcd_fillrect(BACKGROUND_X, BACKGROUND_Y, 224, 224);
+#else
     rb->lcd_bitmap(_2048_background,
                    BACKGROUND_X, BACKGROUND_Y,
                    BMPWIDTH__2048_background, BMPWIDTH__2048_background);
+#endif
 
     /*
       grey_gray_bitmap(_2048_background, BACKGROUND_X, BACKGROUND_Y, BMPWIDTH__2048_background, BMPHEIGHT__2048_background);

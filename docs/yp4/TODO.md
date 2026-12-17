@@ -66,6 +66,10 @@
       window was 1 MiB: SFC+0x24 now 0x50)
 - [x] Radio on air (2026-12-15): found by a PC's inquiry, paged, ACL link up, L2CAP data received
 - [ ] Link quality: compare the stock I/Q choice (bt-rf-diff Q4) once a reference exists
+- [x] Install and return to stock (install.md), round trip tested 2026-12-17: `arb yp4 stock` wrote
+      338 sectors in 41 s and stock ran; `verify` then found only 0x3fb000 (scratch) and 0x3fc000
+      (stock's settings) different; `install` wrote 297 sectors in 23 s and Rockbox ran again.
+      Both commands refuse to write without an intact backup of the same bootloader
 - [x] Release build (2026-12-17), the default; dev is `make EXTRA_DEFINES=-DYP4_DEV`. No log or
       run config, 82 KB more audio buffer; faults show a panic for 10 s, then restart. Modules
       differ: release codecs in /.rockbox/codecs, dev codecs in /yp4dev/codecs. Put on with

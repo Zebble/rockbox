@@ -8,13 +8,14 @@
 
 #define CONFIG_CPU SL6806
 
-/* Bring-up: every build is a dev build (dev-yp4.c): run config and log
- * ring in the dev block, return to ROM USB after the run's time. */
-#define YP4_DEV
+/* Dev builds (dev-yp4.c), `make EXTRA_DEFINES=-DYP4_DEV`: run config and
+ * log ring in the dev block, return to ROM USB after a host run's time.
+ * Their modules differ from a release's, so they have their own codecs. */
 #ifdef YP4_DEV
 #define HAVE_DEVLOG
 #define HAVE_DEV_SHELL          /* apps/dev_shell.c: run settings (play=, ls=, ...) */
 #define DEV_CARD_DIR "/yp4dev"  /* the dev shell's files on the card */
+#define DEV_CODECS_DIR DEV_CARD_DIR "/codecs"
 #define DEV_KEYS_MENU_BACK      /* key scripts: M and B */
 /* CPU time per thread and in WFI, for the run setting load= (dev-yp4.c;
  * core_sleep() in system-target.h) */
@@ -45,7 +46,7 @@
 
 #define CONFIG_KEYPAD YP4_PAD
 
-/* Codecs and plugins share one arena under the dev block (app.lds). */
+/* Codecs and plugins share one arena at the top (app.lds). */
 #define CODEC_SIZE (128 * 1024)
 #define PLUGIN_BUFFER_SIZE CODEC_SIZE
 /* The PCM ring: by default one second of audio (176 KB at 44.1 kHz), more
@@ -75,8 +76,14 @@
 /* Codecs and plugins must come from this exact build (apps.make) */
 #define HAVE_EXACT_MODULE_API
 /* SRAM map: core from SL6806_LOAD_BASE, then the audio buffer, then this
- * arena, then the dev block at 0x8f0000 (dev-yp4.h: YP4_DEV_BLOCK). */
-#define YP4_MODULE_BASE (0x008f0000 - CODEC_SIZE)
+ * arena up to the end of SRAM; in dev builds up to the dev block, SRAM's
+ * last 64 KiB (dev-yp4.h: YP4_DEV_BLOCK). */
+#ifdef YP4_DEV
+#define YP4_MODULE_END  0x008f0000
+#else
+#define YP4_MODULE_END  0x00900000
+#endif
+#define YP4_MODULE_BASE (YP4_MODULE_END - CODEC_SIZE)
 /* The core's code and constants run from flash (app.lds): flash offset
  * 0x20000 up to the end of the stock FIRM slot (hardware.md, Flash). The
  * dev loop writes it before each run; 0x10000-0x1ffff stays for the header

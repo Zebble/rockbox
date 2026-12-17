@@ -2,7 +2,7 @@
 /* The main build: code and constants run from the flash window at
  * YP4_CODE_FLASH_BASE (config/yp4.h); data, hot code (ICODE_ATTR), stacks,
  * the audio buffer and the shared codec/plugin arena in SRAM from
- * SL6806_LOAD_BASE up to the dev block. The host writes the flash part and
+ * SL6806_LOAD_BASE up to YP4_MODULE_END. The host writes the flash part and
  * loads the SRAM sections with data in them, then starts reset_handler with
  * the window on. */
 #include "cpu.h"
@@ -96,7 +96,9 @@ SECTIONS
 }
 
 ASSERT(audiobuffer <= audiobufend, "core exceeds SRAM budget");
+#ifdef YP4_DEV
 ASSERT(YP4_MODULE_BASE + CODEC_SIZE == YP4_DEV_BLOCK, "arena must end at the dev block");
+#endif
 
 EXTERN(__vectors_arm);
 EXTERN(__vectors_platform);

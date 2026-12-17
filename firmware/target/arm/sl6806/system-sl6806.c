@@ -7,6 +7,7 @@
 #include "wdt-sl6806.h"
 #include "usb-target.h"
 #include "tick.h"
+#include "panic.h"
 #include "cpu.h"
 #ifndef BOOTLOADER
 #include "flash-sl6806.h"
@@ -221,10 +222,11 @@ void sl6806_return_to_rom(void)
     rom_probe_loop(*(volatile uint32_t *)0x0);
 }
 
-#ifdef YP4_DEV
-/* Faults and unexpected interrupts (UIE, system-arm-micro.c): log where,
- * then back to the host. The stacked frame is read as it is: a fault from
- * a broken stack may fault again here. */
+#if defined(YP4_DEV) || !defined(BOOTLOADER)
+/* Faults and unexpected interrupts (UIE, system-arm-micro.c): dev builds
+ * log where, then go back to the host; a release panics, so the player
+ * says what happened and then starts again. The stacked frame is read as
+ * it is: a fault from a broken stack may fault again here. */
 void __attribute__((naked)) sl6806_fault_entry(void)
 {
     __asm__ volatile (
@@ -241,6 +243,7 @@ void __attribute__((noreturn, used)) sl6806_fault(const uint32_t *frame,
 {
     uint32_t ipsr;
     __asm__ volatile ("mrs %0, ipsr" : "=r"(ipsr));
+#ifdef YP4_DEV
     dev_log_raw("FAULT: exception %lu, pc %08lx lr %08lx, cfsr %08lx hfsr %08lx "
                 "mmfar %08lx bfar %08lx, exc_return %08lx",
                 (unsigned long)(ipsr & 0x1ff), (unsigned long)frame[6],
@@ -248,6 +251,17 @@ void __attribute__((noreturn, used)) sl6806_fault(const uint32_t *frame,
                 (unsigned long)REG(SL6806_SCB_HFSR), (unsigned long)REG(SL6806_SCB_MMFAR),
                 (unsigned long)REG(SL6806_SCB_BFAR), (unsigned long)exc_return);
     sl6806_return_to_rom();
+#else
+    static bool again;
+    if (again)                      /* the panic itself faulted */
+        system_reboot();
+    again = true;
+    (void)exc_return;
+    panicf("Fault %lu pc %08lx lr %08lx cfsr %08lx bfar %08lx",
+           (unsigned long)(ipsr & 0x1ff), (unsigned long)frame[6],
+           (unsigned long)frame[5], (unsigned long)REG(SL6806_SCB_CFSR),
+           (unsigned long)REG(SL6806_SCB_BFAR));
+#endif
     for (;;)
         ;
 }
@@ -299,8 +313,7 @@ static void panic_show_log(void)
 void system_exception_wait(void)
 {
     sl6806_wdt_stop();   /* keep the panic on screen */
-#ifdef YP4_DEV
-#ifndef BOOTLOADER
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
     if (!yp4_dev_from_host())
         panic_show_log();
 #endif
@@ -311,10 +324,6 @@ void system_exception_wait(void)
     uint32_t t0 = sl6806_usec();
     while (sl6806_usec() - t0 < 10000000u)
         ;
-#else
-    for (;;)
-        ;
-#endif
 }
 
 int system_memory_guard(int newmode)

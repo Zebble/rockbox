@@ -66,6 +66,14 @@
       window was 1 MiB: SFC+0x24 now 0x50)
 - [x] Radio on air (2026-12-15): found by a PC's inquiry, paged, ACL link up, L2CAP data received
 - [ ] Link quality: compare the stock I/Q choice (bt-rf-diff Q4) once a reference exists
+- [x] Release build (2026-12-17), the default; dev is `make EXTRA_DEFINES=-DYP4_DEV`. No log or
+      run config, 82 KB more audio buffer; faults show a panic for 10 s, then restart. Modules
+      differ: release codecs in /.rockbox/codecs, dev codecs in /yp4dev/codecs. Put on with
+      `arb yp4 install --boot`. Checked by hand on the player: keys, wired, Bluetooth, USB
+- [x] Battery level wrong for seconds after start: the retries for the PMU lock always met the key
+      scan, which holds it every other tick (power-yp4.c, pmu_lock_wait)
+- [x] Bluetooth volume too low or jumping, setup messages lost or repeated: the tick outranked the
+      radio's interrupt (hardware.md, "SysTick must be the least urgent")
 - [x] ROM command-interface hook (re-yp4 bt-hook-facts): slot 0 = handle released, harmless
 - [x] Host stack (HAVE_BLUETOOTH, 2026-12-15): fits easily (heap ~370 KiB); pairing and A2DP/SBC
       to a PC measured clean (one gap at the stream's start)

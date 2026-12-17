@@ -19,6 +19,9 @@
  ****************************************************************************/
 #include "config.h"
 #include "system.h"
+#if CONFIG_CPU == SL6806
+#include "panic.h"
+#endif
 
 struct armv7m_exception_frame
 {
@@ -44,8 +47,8 @@ void __attribute__((naked)) __div0(void)
 {
     asm volatile ("b yp3_fault_divzero_entry");
 }
-#elif CONFIG_CPU == SL6806 && defined(YP4_DEV)
-/* Dev builds log the fault and go back to the host (system-sl6806.c) */
+#elif CONFIG_CPU == SL6806 && (defined(YP4_DEV) || !defined(BOOTLOADER))
+/* A panic screen, or the dev log and the host (system-sl6806.c) */
 void __attribute__((naked)) UIE(void)
 {
     asm volatile ("b sl6806_fault_entry");
@@ -53,7 +56,11 @@ void __attribute__((naked)) UIE(void)
 
 void __div0(void)
 {
+#ifdef YP4_DEV
     while (1);
+#else
+    panicf("Divide by zero");
+#endif
 }
 #else
 void UIE(void)

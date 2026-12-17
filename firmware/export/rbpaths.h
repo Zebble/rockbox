@@ -49,7 +49,11 @@
 #define ROCKBOX_LIBRARY_PATH ROCKBOX_DIR
 
 #define PLUGIN_DIR          ROCKBOX_DIR "/rocks"
+#ifdef DEV_CODECS_DIR       /* dev builds whose modules are not a release's */
+#define CODECS_DIR          DEV_CODECS_DIR
+#else
 #define CODECS_DIR          ROCKBOX_DIR "/codecs"
+#endif
 
 #define RB_ROOT_VOL_HIDDEN(v)   (IF_MV_VOL(v) == 0)
 #define RB_ROOT_CONTENTS_DIR    "/" IF_MV("<0>")

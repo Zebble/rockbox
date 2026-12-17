@@ -86,7 +86,9 @@ static bool pmu_lock_wait(void)
     for (int i = 0; i < 50; i++) {
         if (yp4_pmu_try_lock())
             return true;
-        sleep(1);
+        /* The key scan holds it every other tick and sleep(1) is two ticks:
+         * at a fixed step every try can meet the scan (MEASURED: seconds) */
+        sleep(i & 1);
     }
     return false;
 }
@@ -162,6 +164,7 @@ static void charge_guard(int mv, bool full, uint8_t events)
     }
 #else
     (void)logged;
+    (void)events;
 #endif
     if (!yp4_pmu_read(PMU_CHARGER, &v))
         return;

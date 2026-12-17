@@ -7,8 +7,6 @@
 #include "usb_drv.h"
 #include "usb_core.h"
 #include "usb-target.h"
-#include "dev-yp3.h"
-#include "recovery-yp3.h"
 #ifdef YP3_DEV
 struct yp3_usb_stats yp3_usb_stats;
 #endif

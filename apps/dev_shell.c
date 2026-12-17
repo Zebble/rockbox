@@ -192,10 +192,20 @@ static void sdlog_flush(void)
 static long monitor_stack[2 * DEFAULT_STACK_SIZE / sizeof(long)];
 static int monitor_seconds;
 
+static void dev_stall_state(void);
+
 static void monitor_thread(void)
 {
+    unsigned long last = 0;
+    int stuck = 0;
     for (int t = 0; t < monitor_seconds; t += 2) {
         struct mp3entry *id3 = audio_current_track();
+        /* playing but not moving: where the playback threads wait, once */
+        unsigned long now = id3 ? (unsigned long)id3->elapsed : 0;
+        stuck = audio_status() == AUDIO_STATUS_PLAY && now == last ? stuck + 1 : 0;
+        last = now;
+        if (stuck == 3)
+            dev_stall_state();
         dev_log("tick=%ld batt=%dmV buttons=%x audio=%d elapsed=%lums pcm %lu/%lu file %lu/%lu",
                 current_tick, battery_voltage(), button_status(), audio_status(),
                 id3 ? (unsigned long)id3->elapsed : 0,
@@ -1931,13 +1941,19 @@ static void health_thread(void)
 
 /* Run config unplug=N: the cable comes out N s after USB attached (usb_detect()
  * sees none, the USB screen leaves as for a real unplug); play= plays after
- * that instead of at boot */
+ * that instead of at boot. plug=N: the cable goes in N s after boot, and play=
+ * plays at boot as well (a song playing when USB connects) */
 static long unplug_stack[DEFAULT_STACK_SIZE / sizeof(long)];
-static int unplug_seconds;
+static int plug_seconds, unplug_seconds;
 
 static void unplug_thread(void)
 {
     char v[MAX_PATH];
+    if (plug_seconds) {
+        sleep(plug_seconds * HZ);
+        dev_log("usb: plugged in");
+        dev_usb_enabled = true;
+    }
     sleep(unplug_seconds * HZ);
     dev_usb_enabled = false;
     dev_log("usb: unplugged");
@@ -1976,7 +1992,9 @@ static void dev_usb(void)
         usb_set_serial(true);
     }
 #endif
-    dev_usb_enabled = true;
+    if (dev_config("unplug", v, sizeof v) && dev_config("plug", v, sizeof v))
+        plug_seconds = atoi(v);
+    dev_usb_enabled = !plug_seconds;
     dev_log("usb: %s", storage ? "mass storage" : "charge only + serial shell");
     if (dev_config("unplug", v, sizeof v)) {
         unplug_seconds = atoi(v);
@@ -2087,7 +2105,9 @@ void dev_boot(void)
         dev_log("volume %s dB", v);
     }
     char unplug[8];
-    if (dev_config("play", v, sizeof v) && !dev_config("unplug", unplug, sizeof unplug))
+    if (dev_config("play", v, sizeof v) &&
+        (!dev_config("unplug", unplug, sizeof unplug) ||
+         dev_config("plug", unplug, sizeof unplug)))
         play(v);
     /* browse=PATH: the file browser opens with PATH selected */
     if (dev_config("browse", v, sizeof v))

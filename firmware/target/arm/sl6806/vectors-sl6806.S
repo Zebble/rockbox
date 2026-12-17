@@ -17,7 +17,12 @@ __vectors_platform:
     .word   UIE
     .endr
     .word   sl6806_codec_irq        /* IRQ 30: audio codec */
-    .rept 25
+    .rept 10
+    .word   UIE
+    .endr
+    .word   sl6806_usb_irq          /* IRQ 41: USB controller */
+    .word   sl6806_usb_dma_irq      /* IRQ 42: its DMA */
+    .rept 13
     .word   UIE
     .endr
     .word   sl6806_bt_sched_irq     /* IRQ 56: Bluetooth scheduler (software) */

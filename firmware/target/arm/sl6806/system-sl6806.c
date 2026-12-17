@@ -5,6 +5,7 @@
 #include "config.h"
 #include "system.h"
 #include "wdt-sl6806.h"
+#include "usb-target.h"
 #include "tick.h"
 #include "cpu.h"
 #ifndef BOOTLOADER
@@ -131,8 +132,7 @@ void udelay(uint32_t us)
  * device leave and enumerates the ROM's again. Our image must stay intact
  * while the probe runs (it lives above 0x810000; the ROM uses SRAM below
  * 0x806000). */
-#define USB_POWER          0x40040001
-#define USB_POWER_SOFTCONN 0x40u
+#define USB_POWER          (USB_BASE + USB_REG_POWER)
 #define ROM_VECTORS_SRAM   0x00800000
 #define ROM_PROBE          0x0003cbec
 
@@ -198,6 +198,9 @@ void sl6806_return_to_rom(void)
         REG(SL6806_NVIC_ICER0 + 4 * i) = 0xffffffffu;
         REG(SL6806_NVIC_ICPR0 + 4 * i) = 0xffffffffu;
     }
+#ifndef BOOTLOADER
+    yp4_usb_rom_state();
+#endif
     *(volatile uint8_t *)USB_POWER &= ~USB_POWER_SOFTCONN;
     udelay(500000);
 #ifndef BOOTLOADER

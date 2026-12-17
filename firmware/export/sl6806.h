@@ -146,6 +146,30 @@
 /* LCD controller (the SL6801's register layout) */
 #define SL6806_LCDC        0x400d9000
 
+/* USB (usb-facts): the SL6801's MUSB core at the same place. Byte
+ * registers; the +0x3xx vendor words are the SL6806's own. */
+#define USB_BASE           0x40040000
+#define USB_REG_POWER      0x01
+#define USB_POWER_HSEN     0x20u        /* high speed allowed */
+#define USB_POWER_SOFTCONN 0x40u        /* the pull-up: the host sees us */
+#define USB_DMA_CTRL0      0x204
+#define USB_PHY_310        0x40040310   /* bit 0: device role (LIKELY) */
+#define USB_PHY_314        0x40040314   /* bit 0: set at connect */
+#define USB_PHY_324        0x40040324   /* bit 1: power-down (LIKELY) */
+#define USB_PHY_334        0x40040334   /* bit 0: set at connect, first */
+#define USB_PHY_344        0x40040344   /* bits 1:0: power-down (LIKELY) */
+#define USB_FIFO_TAIL_READ32            /* 1-3 byte tails: one word read */
+#define SL6806_USB_IRQ     41
+#define SL6806_USB_DMA_IRQ 42
+#define SL6806_CLK_USB_A   0x40080074   /* gate 0x23: set first */
+#define SL6806_CLK_USB_B   0x40080064   /* set second, reads 1 when on */
+#define SL6806_CLK_USB_BIT (1u << 3)
+#define SL6806_CLK_USB_HS  0x4008001c   /* clock 0x47, from the crystal */
+#define SL6806_CLK_USB_HS_ON (1u << 16)
+#define SL6806_SYS_00      0x40000000
+#define SL6806_SYS_00_USB  0x45u        /* bits 0, 2, 6: clear on this PHY
+                                           branch */
+
 /* Watchdog (system-facts Q1): start = RUN 0, ENABLE |= 1, CONFIG, RUN =
  * code << 4 | 1, CAL if non-zero; stop = RUN 0; feed = FEED_KEY to FEED.
  * Config 0x2001 resets the chip on expiry, 0x2004 pends IRQ 0 only
@@ -168,6 +192,7 @@
 #define SL6806_NVIC_ISER0  0xe000e100
 #define SL6806_NVIC_ICER0  0xe000e180
 #define SL6806_NVIC_ICPR0  0xe000e280
+#define SL6806_NVIC_IPR(irq) (0xe000e400 + (irq))   /* bytes */
 #define SL6806_SCB_ICSR    0xe000ed04   /* bit 25 PENDSTCLR, bit 27 PENDSVCLR */
 #define SL6806_SCB_VTOR    0xe000ed08
 #define SL6806_SCB_CFSR    0xe000ed28   /* configurable fault status */

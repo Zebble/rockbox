@@ -898,6 +898,12 @@ static void scratch_mem_init(void *mem)
 static int audiobuf_handle;
 #ifdef TARGET_AUDIO_BUFFER_CAP
 static size_t audiobuf_alloc_size;  /* the handle's size now */
+#elif defined(SL_PORT_FIXES)
+/* Allocate the buffer again at each start from stopped. One that another
+ * allocation shrank stayed that small until a reboot: after USB took its
+ * 33 KB the file ring (40 KB) was below what FLAC asks for in one piece (the
+ * guard), and the codec waited for it forever. */
+#define AUDIO_BUFFER_REGROW
 #endif
 #ifdef TARGET_AUDIO_BUFFER_RESERVE
 #define AUDIO_BUFFER_RESERVE TARGET_AUDIO_BUFFER_RESERVE
@@ -1360,7 +1366,7 @@ static void audio_no_memory(void)
 }
 #endif
 
-#ifdef TARGET_AUDIO_BUFFER_CAP
+#if defined(TARGET_AUDIO_BUFFER_CAP) || defined(AUDIO_BUFFER_REGROW)
 /* Stopped: give the playback buffer back to the heap. It has no move
  * callback, so a stopped buffer pinned the heap in two, and one shrunk by
  * another allocation (a DSP stage, a heavy theme) stayed small until a
@@ -3618,6 +3624,13 @@ static void audio_start_playback(const struct audio_resume_info *resume_info,
     /* The track list is empty here: make an undersized buffer whole again */
     if (audio_buffer_undersized())
         buffer_state = AUDIOBUF_STATE_TRASHED;
+#endif
+
+#ifdef AUDIO_BUFFER_REGROW
+    /* From stopped only: no track or PCM uses the buffer. The fill below
+     * allocates it again, as large as the heap allows now. */
+    if (old_status == PLAY_STOPPED)
+        audio_release_buffer();
 #endif
 
     /* Fill the buffer */

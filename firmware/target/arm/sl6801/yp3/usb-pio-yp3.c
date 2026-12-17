@@ -44,6 +44,15 @@ void ICODE_ATTR yp3_usb_pio_fifo_read(unsigned endpoint, uint8_t *dst,
             if (pos < copy) dst[pos] = (uint8_t)(word >> (lane * 8));
         drain -= 4;
     }
+#ifdef USB_FIFO_TAIL_READ32
+    /* SL6806: one word read gives the last 1-3 bytes (stock's way) */
+    if (drain) {
+        uint32_t word = yp3_usb_reg_read32(fifo);
+        for (unsigned lane = 0; lane < drain; ++lane, ++pos)
+            if (pos < copy) dst[pos] = (uint8_t)(word >> (lane * 8));
+        return;
+    }
+#endif
     /* Tail bytes all come from the FIFO base: byte reads at +1/+2 return
      * garbage (seen as truncated 4n+3 byte serial packets). */
     for (unsigned lane = 0; lane < drain; ++lane) {

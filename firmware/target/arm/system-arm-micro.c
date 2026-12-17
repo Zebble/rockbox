@@ -101,4 +101,6 @@ void securefault_handler(void) ATTR_IRQ_HANDLER;
 void sl6806_codec_irq(void) ATTR_IRQ_HANDLER;
 void sl6806_bt_irq(void) ATTR_IRQ_HANDLER;
 void sl6806_bt_sched_irq(void) ATTR_IRQ_HANDLER;
+void sl6806_usb_irq(void) ATTR_IRQ_HANDLER;
+void sl6806_usb_dma_irq(void) ATTR_IRQ_HANDLER;
 #endif

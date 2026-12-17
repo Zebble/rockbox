@@ -2112,6 +2112,8 @@ target/arm/sl6806/yp4/sd-yp4.c
 #ifndef BOOTLOADER
 target/arm/sl6806/yp4/pcm-yp4.c
 target/arm/sl6806/yp4/usb-yp4.c
+target/arm/sl6801/yp3/usb-drv-yp3.c
+target/arm/sl6801/yp3/usb-pio-yp3.c
 #endif
 target/arm/sl6806/yp4/power-yp4.c
 #ifdef YP4_DEV

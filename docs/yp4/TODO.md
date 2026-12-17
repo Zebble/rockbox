@@ -35,7 +35,7 @@
 - [ ] SD speed: source 8 (PLL/2) clock and high-speed switch, as stock (rate of source 8 unknown)
 - [ ] FAT32 card for the full build: this card's partition is type 0x07 (exFAT/NTFS), which Rockbox can't read
 - [ ] SD hotswap and headphone detect (pads 1.6, 1.5)
-- [ ] the dev shell on USB serial (needs a USB device driver)
+- [ ] the dev shell on USB serial (the USB driver is in; USB_ENABLE_SERIAL is not set up)
 ## Phase 3: first driver
 - [x] Panel bring-up from ROM USB (arb yp4 lcd, 2026-12-14): GC9307 240x296 lit, bars upright, colours and
       byte order right; backlight = pad 1.3 high. PIO only
@@ -131,7 +131,10 @@
       allowed with the cable in (a wall charger is steady). Not reproduced 2026-12-15 with the
       charger already on at boot (0x17 = 0x14), at 50 mA (ichg=89) or 150 mA, 45 s each; most
       fades followed the charger turning on from off (one did not fade). Next: a run that
-      turns the charger off at boot, then on, at both currents
+      turns the charger off at boot, then on, at both currents. 2026-12-17: a loose cable gave
+      the same log (out, in again, twice in one run), and no USB power at all on a normal boot
+      until the cable/port was changed. May explain some or all of the fades: repeat only if
+      they come back with a good cable
 - [x] Long centre press: no release event after 0.94 s; the level (0x2A bit 1) ends it, and
       power_off() is safe from the tick (the hang + "Incorrect CPU mode" panic, 2026-12-15)
 - [x] Watchdog (2026-12-15, wdt-sl6806.c): code 6 (5.28 s), config 0x2001, fed from the tick,
@@ -149,7 +152,10 @@
 - [ ] Audio: hardware volume (C+0x138 step size), other rates (48 kHz family), jack detect / speaker
 - [ ] Memory: 175 KB for audio with the default theme; check longer tracks, MP3, track changes
 - [x] Flash read cache at 0x30000800: on at reset, 36x faster code from flash (2026-12-15)
-- [ ] USB, user timer, debug screens
+- [x] USB mass storage (2026-12-17, usb-yp4.c with the YP3's MUSB driver; hardware.md, USB): card
+      read, written and compared on a PC; on a normal boot too, with music playing before and after
+- [ ] USB at high speed (stock does; the driver runs full speed, ~1 MB/s)
+- [ ] User timer, debug screens
 - [x] Rounded display corners measured (2026-12-14): radius ~60-64 px, no column offset
       (hardware.md, Panel)
 - [x] UI clear of the corners (2026-12-14): LCD_SB_INSET_* / LCD_UI_INSET_* (config/yp4.h) inset

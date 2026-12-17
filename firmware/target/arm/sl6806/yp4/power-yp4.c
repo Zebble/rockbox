@@ -187,11 +187,16 @@ static void charge_guard(int mv, bool full, uint8_t events)
 int _battery_voltage(void)
 {
     static int last_mv = BATTERY_MV_INITIAL;
+    static bool have_reading;
     uint8_t ev = 0, raw;
     bool done = false;
 
-    if (!pmu_lock_wait())
-        return last_mv;
+    /* The first reading seeds the average, which then takes minutes to
+     * leave a wrong value: wait longer for that one (the PMU bus is busy
+     * during boot) */
+    for (int tries = have_reading ? 1 : 10; !pmu_lock_wait(); )
+        if (--tries == 0)
+            return last_mv;
     if (yp4_pmu_write(PMU_SAMPLE, PMU_SAMPLE_START)) {
         for (int i = 0; i < SAMPLE_POLLS && !done; i++) {
             if (yp4_pmu_read(PMU_EVENTS, &ev) && (ev & PMU_EV_SAMPLE_DONE))
@@ -200,9 +205,11 @@ int _battery_voltage(void)
                 udelay(1000);
         }
         if (done && yp4_pmu_write(PMU_SAMPLE, PMU_SAMPLE_START | PMU_SAMPLE_READ)
-            && yp4_pmu_read(PMU_BATTERY, &raw))
+            && yp4_pmu_read(PMU_BATTERY, &raw)) {
             last_mv = BATTERY_MV_BASE +
                       (raw & PMU_BATTERY_MASK) * BATTERY_UV_PER_STEP / 1000;
+            have_reading = true;
+        }
         yp4_pmu_write(PMU_SAMPLE, 0);
         if (ev)
             yp4_pmu_write(PMU_EVENTS, ev);

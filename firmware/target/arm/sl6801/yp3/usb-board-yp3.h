@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-#ifndef YP3_USB_TARGET_H
-#define YP3_USB_TARGET_H
+/* What the USB driver (usb-drv-yp3.c, shared with the SL6806) asks of the
+ * board file: usb-board-yp3.c, or the YP4's usb-yp4.c. */
+#ifndef USB_BOARD_YP3_H
+#define USB_BOARD_YP3_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -14,9 +16,9 @@
 bool yp3_usb_board_prepare(void);
 void yp3_usb_board_release(void);
 bool yp3_usb_board_vbus_valid(void);
-/* controller IRQ41 and DMA IRQ42 */
+/* the controller's and its DMA engine's interrupts */
 void yp3_usb_board_irq_enable(bool enable);
-/* IRQ42: the controller's DMA engine (usb-drv-yp3.c). */
+/* The DMA engine's interrupt (usb-drv-yp3.c). */
 void yp3_usb_drv_dma_int(void);
 
 enum yp3_usb_controller_stage {

@@ -128,6 +128,25 @@
 #define CONFIG_STORAGE STORAGE_SD
 #define HAVE_FLASH_STORAGE
 
+#ifndef SIMULATOR
+/* USB: the SL6801's MUSB core (sl6801/yp3/usb-drv-yp3.c) at full speed,
+ * EP1 bulk IN/OUT, EP2 interrupt IN; board side usb-yp4.c. Settings as the
+ * YP3's (config/yp3.h), without its serial shell. */
+#define HAVE_USBSTACK
+#define USB_HAS_BULK
+#define USB_NUM_ENDPOINTS 3
+#define USB_DEVBSS_ATTR __attribute__((aligned(4)))
+#define USB_VENDOR_ID  0x1209   /* pid.codes test ID; not the ROM's 301a */
+#define USB_PRODUCT_ID 0x0001
+#define HAVE_USB_POWER          /* "USB mode": mass storage or charge only */
+/* External power is the only cable signal: attach at once and enter USB
+ * mode on the first host request */
+#define USB_DETECT_BY_REQUEST
+#define USB_READ_BUFFER_SIZE  (16*1024)
+#define USB_WRITE_BUFFER_SIZE (16*1024)
+#define USB_STORAGE_ALLOC_HARD  /* playback gives up its buffer for them */
+#endif
+
 /* Battery and charger through the PMU (power-yp4.c), with the measured
  * discharge curve: shutdown at 3300 mV, ~6 min before the PMU cuts out
  * (MEASURED). With CHARGING_MONITOR,

@@ -307,6 +307,33 @@ update 17.8 ms by DMA (94.6 ms by PIO), ~56 frames/s.
   31 (write 1 to clear). Chunks of up to 0x10000 bytes, each a multiple of
   8 bytes (a 480-byte row always is).
 
+## USB device (clean-room analyst + measured, 2026-12-17)
+
+usb-yp4.c (board side) with the YP3's driver (sl6801/yp3/usb-drv-yp3.c, usb-pio-yp3.c).
+
+- The SL6801's MUSB core: base 0x40040000, same register map, IRQ 41 (controller) and 42 (DMA),
+  DMA channel 0. Stock and the ROM differ from the SL6801 only in the set-up below.
+- Gate 0x23: 0x40080074 bit 3, then 0x40080064 bit 3, then poll the latter. PHY clock 0x47:
+  0x4008001c bit 16 (24 MHz crystal). No PMU rail. 0x40080084 is the SD clock here: not USB.
+- 0x40000000 bits 0, 2, 6 cleared. Pads 1.10/1.11 on mux 0xF, no pulls.
+- PHY words in the +0x300 page: +0x344 bits 1:0 and +0x324 bit 1 cleared; +0x310 bit 0 set
+  (device role), then 50 ms; +0x334 bit 0 and +0x314 bit 0 set right before SOFTCONN. Touch them
+  only with the gate and the clock on.
+- POWER.HSEN cleared: full speed, 64-byte bulk. MEASURED: the PC reports 12 Mbit/s. Stock's
+  firmware sets HSEN (high speed); not tried.
+- MEASURED state left by ROM USB (M + plug): +0x314 0xd, +0x334 3, +0x310 0x10000d, +0x324
+  0x18000000, +0x344 0, 0x40000000 = 0x20, 0x4008001c = 0x10000, POWER 0x41. The driver saves
+  these and puts them back before the return to ROM USB, which then works.
+- MEASURED on a Linux PC: FLAC files read back and decode clean, ~1 MB/s; 25 files (584 KB)
+  written in 3.4 s, identical after a remount; the player attaches again after a power dropout.
+- Cable presence is PMU 0x2A bit 2, polled with each battery sample (Power, below).
+- Mass storage takes 33 KB of heap. With a song loaded that came out of the playback buffer, which
+  stayed small: the file ring (40 KB) was below the guard (52 KB), FLAC's request could never be
+  met and the codec waited forever. Playback now allocates its buffer again at each start from
+  stopped (playback.c, AUDIO_BUFFER_REGROW).
+- Run config: usb=storage | usb=1 (charge only); unplug=N takes the "cable" out after N s and then
+  starts play=; plug=N with it puts the cable in after N s, with play= playing from boot.
+
 ## Keys and the key ADC (clean-room analyst + measured, 2026-12-15)
 Analyst fact sheet re-yp4/out/keys-facts.md (FIRM addresses there).
 Measured with `arb yp4 adc` (ROM USB) and the bring-up image (button-yp4.c).
@@ -391,7 +418,8 @@ bridge stub run from the ROM buffer) and chargetest.sh, in ROM USB mode.
   PC port: 0x2A fades 0x4C -> 0x48 (vbus mid, a "vbus out" event) -> 0x08 ("vbus mid out")
   with the cable in, seconds after the charger goes on, in dev runs AND on a normal boot
   (MEASURED with the log on the panic screen; an earlier "charges steadily" was the first
-  seconds). Some runs stay "in". Cause UNKNOWN (port current limit, the host's port power,
+  seconds). Some runs stay "in". A loose cable logs the same (2026-12-17) and may be the cause of
+  some or all; otherwise UNKNOWN (port current limit, the host's port power,
   the PMU's input settings). Battery reads 4100-4190 mV here.
 - MEASURED 2026-12-15, the hang and panic on a long centre press: with USB power faded to
   "out", the hold powered off; the long press's release was never seen (above), so Rockbox's

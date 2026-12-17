@@ -26,6 +26,7 @@
  * (the YP3's whole heap is ~120 KiB); the controller's own RAM is below
  * our image (0x80129c..0x804548). Dev tests bt=version, bt=scan. */
 #define HAVE_BLUETOOTH
+#define BT_SBC_HIGH_RATE            /* SBC dual channel, up to ~550 kbit/s */
 #define BT_LOCAL_NAME "Rockbox YP4"     /* the controller keeps 32 bytes */
 /* Long-lived pinned blocks (Bluetooth's) go to the heap's top, so they do
  * not split it when a short-lived block below is freed (core_alloc_top.h) */

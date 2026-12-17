@@ -187,6 +187,9 @@ struct avdtp {
                                  * (bt_audio_acknowledge(), UI thread) */
     uint8_t restarts;           /* STARTs after the sink suspended */
     uint8_t cfg[4];             /* SBC codec information in use */
+#ifdef BT_SBC_HIGH_RATE
+    bool no_dual;               /* this sink refused dual channel */
+#endif
     struct bt_sbc_params sbc;
 };
 

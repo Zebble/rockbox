@@ -82,12 +82,21 @@
       not identified); Read_Page_Scan_Activity has no ROM handler (would leak a command credit)
 - [ ] Tidy-up: move the shared bt-* files out of sl6801/yp3 and drop the yp3 names
 - Codec options beyond SBC, best first (the M4 encodes; the headset must support the codec):
-  - [ ] SBC at its highest settings ("SBC XQ": dual channel, bitpool ~76, ~450-550 kbps). Close to
-        aptX, ~no extra CPU, works with every headset. First step after basic SBC.
+  - [x] SBC dual channel, bitpool to 47 per channel (BT_SBC_HIGH_RATE, "SBC XQ"), 2026-12-17.
+        Joint stereo if the sink refuses it or sets the configuration itself. MEASURED with the
+        Pro X: accepted, its highest bitpool 46 = 540 kbps; reached 25 s after the start, then
+        80 s with no waits or restarts and 5 of 9 controller buffers free at worst; clean by
+        ear. Not yet tried at range or with other sinks.
   - [ ] aptX (classic): cheap ADPCM-style encoder; open encoder exists (libopenaptx). Original
         patents expired, but shipping it is a less clear licence question than SBC. Fewer headsets.
   - [ ] LDAC: Sony's encoder is open (Apache 2.0, AOSP). Heavier to encode; the 990 kbps mode
         needs a strong link and EDR 3 Mbps. A stretch at this clock; measure first.
+        MEASURED 2026-12-17 (AOSP libldac, 44.1 kHz stereo, encoder alone, % of the CPU for
+        303/606/909 kbps): FPU build from SRAM 20/21/21; FPU from flash 43/46/44; integer from
+        flash 64/67/65. -O3 doesn't help. Integer output = the PC's, byte for byte.
+        Memory: ~23 KB code+tables (in SRAM for that speed) + 23 KB state + stack. The file
+        buffer with Bluetooth on is 59 KB and playback needs 52 KB of it, so ~46 KB has to
+        come from elsewhere first. Sony's NOTICE asks for certification in products.
   - AAC: real-time encoding too heavy here. Passthrough of AAC files would skip Rockbox's
     volume/EQ (DSP). Not planned.
   - LC3 / LE Audio: only if the controller supports LE Audio; LC3 itself is cheap to encode.

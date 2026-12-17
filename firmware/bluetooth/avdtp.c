@@ -94,6 +94,7 @@
 #define SBC_MODE_MASK       0x0f
 #define SBC_STEREO          0x02
 #define SBC_JOINT           0x01
+#define SBC_DUAL            0x04
 #define SBC_BLOCKS_MASK     0xf0
 #define SBC_BLOCKS_4        0x80
 #define SBC_BLOCKS_8        0x40
@@ -108,6 +109,11 @@
 /* Our highest bitpool: A2DP's recommended high quality setting for
  * 44.1 kHz joint stereo */
 #define SBC_BITPOOL_MAX     53
+/* ...and for dual channel, per channel: ~550 kbit/s, the "SBC XQ" of other
+ * hosts. A2DP has every sink decode dual channel, but only to 512 kbit/s;
+ * the sink's own highest bitpool still applies. */
+#define SBC_DUAL_BITPOOL_MAX 47
+#define SBC_DUAL_BITPOOL_LOW 35     /* a sink that takes less: no dual */
 
 #define SIG_TIMEOUT         (5 * HZ)    /* our command unanswered: disconnect */
 #define SIG_RETRIES         2           /* ...but ask a query this often again;
@@ -176,6 +182,20 @@ static bool one_bit(unsigned v)
     return v && !(v & (v - 1));
 }
 
+#ifdef BT_SBC_HIGH_RATE
+/* Dual channel codes left and right with a bitpool each: twice the rate at
+ * the bitpools sinks allow. Only where it gains: a sink with a low highest
+ * bitpool, or without 8 subbands or 16 blocks, keeps joint stereo. */
+static void sbc_try_dual(const uint8_t *in, uint8_t *cfg)
+{
+    if (bt->av.no_dual || !(in[0] & SBC_DUAL) || in[3] < SBC_DUAL_BITPOOL_LOW ||
+        !(cfg[1] & SBC_BLOCKS_16) || !(cfg[1] & SBC_SUBBANDS_8))
+        return;
+    cfg[0] = SBC_44100 | SBC_DUAL;
+    cfg[3] = MIN(in[3], SBC_DUAL_BITPOOL_MAX);
+}
+#endif
+
 /* Pick our preferred configuration from a sink's SBC capabilities: joint
  * stereo over stereo, the most blocks, 8 subbands, loudness, and the
  * widest bitpool range within ours. False if nothing fits. */
@@ -194,6 +214,9 @@ static bool sbc_choose(const uint8_t *in, uint8_t *cfg)
     cfg[1] |= in[1] & SBC_LOUDNESS ? SBC_LOUDNESS : SBC_SNR;
     cfg[2] = MAX(in[2], BT_SBC_BITPOOL_MIN);
     cfg[3] = MIN(in[3], SBC_BITPOOL_MAX);
+#ifdef BT_SBC_HIGH_RATE
+    sbc_try_dual(in, cfg);
+#endif
     return (cfg[1] & SBC_BLOCKS_MASK) && (in[1] & SBC_SUBBANDS_MASK) &&
            (in[1] & SBC_ALLOC_MASK) && cfg[2] <= cfg[3];
 }
@@ -218,6 +241,10 @@ static bool configure(const uint8_t *cfg)
     memcpy(a->cfg, cfg, SBC_INFO_LEN);
     s->freq = BT_SBC_44100;
     s->mode = cfg[0] & SBC_JOINT ? BT_SBC_JOINT : BT_SBC_STEREO;
+#ifdef BT_SBC_HIGH_RATE
+    if (cfg[0] & SBC_DUAL)
+        s->mode = BT_SBC_DUAL;
+#endif
     s->blocks = cfg[1] & SBC_BLOCKS_16 ? 16 : cfg[1] & SBC_BLOCKS_12 ? 12 :
                 cfg[1] & SBC_BLOCKS_8 ? 8 : 4;
     s->subbands = cfg[1] & SBC_SUBBANDS_8 ? 8 : 4;
@@ -377,6 +404,13 @@ static void av_response(uint8_t sig, uint8_t msg, const uint8_t *p, size_t len)
             drop_candidate();
         else if (sig == AV_SET_CONFIG && a->state == ST_IDLE) {
             media_close();
+#ifdef BT_SBC_HIGH_RATE
+            if (a->cfg[0] & SBC_DUAL) {
+                a->no_dual = true;      /* the same endpoint again, joint */
+                next_candidate();
+                return;
+            }
+#endif
             drop_candidate();
         }
         return;
@@ -647,6 +681,9 @@ static void open_sig(void)
  * SINK_OPEN_WAIT to open it */
 void avdtp_link_secured(void)
 {
+#ifdef BT_SBC_HIGH_RATE
+    bt->av.no_dual = false;
+#endif
     if (bt->av.sig)
         return;
     bt->av.retries = 0;

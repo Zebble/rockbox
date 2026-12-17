@@ -50,6 +50,13 @@
 #define BP_DOWN     4
 #define BP_UP       4
 #define BP_FLOOR    24              /* lowest bitpool we step down to */
+/* Dual channel spends its bitpool twice: half the floor is the same rate.
+ * It starts a little above joint stereo's 53. */
+#define BP_DUAL_START 31
+#define BP_DUAL_FLOOR 12
+/* A media packet (RTP up) that fits one EDR 2-DH5 baseband packet, 679
+ * bytes, with its L2CAP header: a lost one costs one retry */
+#define AIR_PACKET  (679 - L2CAP_HDR)
 #define BEHIND_SLOW (RATE / 10)     /* this far behind: lower the bitpool */
 #define BEHIND_OK   (RATE / 50)     /* within this: the link keeps up */
 #define BP_HOLD     (3 * HZ)        /* at least this long between steps down */
@@ -151,6 +158,10 @@ static void media_size(struct bt_media *m)
     m->frame_len = bt_sbc_frame_bytes();
     m->frames = MIN(SBC_MAX_FRAMES,
                     (m->mtu - (unsigned)MEDIA_HDR) / m->frame_len);
+#ifdef BT_SBC_HIGH_RATE
+    if (m->frames > 1 && MEDIA_HDR + m->frames * m->frame_len > AIR_PACKET)
+        m->frames = MAX(1u, (AIR_PACKET - (unsigned)MEDIA_HDR) / m->frame_len);
+#endif
 }
 
 /* Change the bitpool, within the configured range, between packets. A step
@@ -297,8 +308,15 @@ bool media_open(void)
     m->frame_samples = bt_sbc_frame_samples();
     m->bitpool = m->bp_max = bt->av.sbc.bitpool;
     /* cfg[2]: the minimum bitpool of the configuration */
-    m->bp_min = MIN(MAX(bt->av.cfg[2], BP_FLOOR), m->bp_max);
-    unsigned start = MAX(MIN(BP_START, m->bp_max), m->bp_min);
+    unsigned low = BP_FLOOR, start = BP_START;
+#ifdef BT_SBC_HIGH_RATE
+    if (bt->av.sbc.mode == BT_SBC_DUAL) {
+        low = BP_DUAL_FLOOR;
+        start = BP_DUAL_START;
+    }
+#endif
+    m->bp_min = MIN(MAX(bt->av.cfg[2], low), m->bp_max);
+    start = MAX(MIN(start, m->bp_max), m->bp_min);
     if (bt_sbc_set_bitpool(start))
         m->bitpool = start;
     m->frame_len = bt_sbc_frame_bytes();

@@ -248,6 +248,17 @@ void power_init(void)
     sl6806_wdt_start();
 #endif
 #if defined(YP4_DEV) && !defined(BOOTLOADER)
+    /* crashlog=1: a reset in this run ends in the bootloader's USB download
+     * with the log in SRAM (arb yp4 crashlog) */
+    char v[4];
+    if (dev_config("crashlog", v, sizeof v)) {
+        yp4_boot_reason(true);
+        if (v[0] != '2')    /* crashlog=2: without the trap */
+            sl6806_trap_rom();
+        dev_log("crashlog: a reset goes to the bootloader's USB download");
+    }
+#endif
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
     /* the first target hook after kernel_init() that may start a thread */
     yp4_dev_start_watch();
 #endif
@@ -268,10 +279,24 @@ static void pmu_update(uint8_t index, uint8_t clear, uint8_t set)
     }
 }
 
+/* Boot reason 7 (both fields set, 0x14 first; cleared the other way
+ * round: 6, the bootloader's SD update, never shows in between): after a
+ * watchdog reset the stock bootloader then stays in USB download, and SRAM
+ * above it, with the dev log, is as the reset left it. 0 boots FIRM. */
+void yp4_boot_reason(bool download)
+{
+    if (download) {
+        pmu_update(0x14, 0, 1u);
+        pmu_update(0x13, 0, 3u);
+    } else {
+        pmu_update(0x13, 3u, 0);
+        pmu_update(0x14, 1u, 0);
+    }
+}
+
 void yp4_reboot(void)
 {
-    pmu_update(0x14, 1u, 0);
-    pmu_update(0x13, 3u, 0);
+    yp4_boot_reason(false);
     pmu_update(0x20, 0, 0x80u);
     for (;;)
         ;
@@ -324,6 +349,9 @@ void power_off(void)
     }
     disable_irq();
     sl6806_wdt_stop();
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
+    yp4_boot_reason(false);
+#endif
     pmu_update(0x24, 3u, 0);
     pmu_update(0x21, 0, 3u);
     udelay(1000000);

@@ -23,6 +23,8 @@ void yp4_pmu_unlock(void);
 /* Reboot through the stock bootloader into the FIRM slot (power-yp4.c);
  * any context, interrupts off */
 void yp4_reboot(void) __attribute__((noreturn));
+/* Where a reset goes: the stock bootloader's USB download, or FIRM */
+void yp4_boot_reason(bool download);
 
 /* Thread context, the lock held */
 bool yp4_pmu_read(uint8_t index, uint8_t *value);
@@ -32,4 +34,7 @@ bool yp4_pmu_write(uint8_t index, uint8_t value);
  * -1 failed */
 bool yp4_pmu_async_start(uint8_t index, bool write, uint8_t value);
 int yp4_pmu_async_done(uint8_t *value);
+/* system-sl6806.c: stop code that runs in the boot ROM */
+void sl6806_trap_rom(void);
+
 #endif

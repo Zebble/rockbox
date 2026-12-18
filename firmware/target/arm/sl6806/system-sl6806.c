@@ -192,11 +192,51 @@ static void __attribute__((noreturn, naked)) exit_to_rom_thread(uint32_t sp __at
         :: "i"(SL6806_FPCCR));
 }
 
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
+/* No MPU here (its TYPE reads 0). The debug unit's comparators stop code that
+ * runs in the boot ROM's first pages instead (a jump through a bad pointer
+ * or return address; nothing here calls the ROM): DebugMonitor, exception
+ * 12, at the first instruction there. Returns the bytes covered. */
+#define DEMCR       0xe000edfc          /* bit 24 TRCENA, bit 16 MON_EN */
+#define DWT_CTRL    0xe0001000          /* bits 31:28: comparators */
+#define DWT_COMP(n) (0xe0001020 + 16 * (n))     /* +4 mask, +8 function */
+static unsigned rom_trap(bool on)
+{
+    unsigned covered = 0;
+    REG(DEMCR) |= 1u << 24;
+    for (unsigned n = 0; n < REG(DWT_CTRL) >> 28; n++) {
+        REG(DWT_COMP(n) + 8) = 0;
+        if (!on)
+            continue;
+        REG(DWT_COMP(n) + 4) = 31;      /* reads back the widest there is */
+        unsigned bits = MIN(REG(DWT_COMP(n) + 4) & 31, 17);
+        REG(DWT_COMP(n) + 4) = bits;
+        REG(DWT_COMP(n)) = covered;
+        REG(DWT_COMP(n) + 8) = 4;       /* instruction address */
+        covered += 1u << bits;
+    }
+    if (on)
+        REG(DEMCR) |= 1u << 16;
+    else
+        REG(DEMCR) &= ~(1u << 16);
+    return covered;
+}
+
+void sl6806_trap_rom(void)
+{
+    unsigned n = rom_trap(true);
+    dev_log("code in the boot ROM below %x traps", n);
+}
+#endif
+
 void sl6806_return_to_rom(void)
 {
     disable_irq();
-#ifdef YP4_DEV
-    *(volatile uint32_t *)YP4_DEV_CFG = 0;      /* this run is over */
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
+    rom_trap(false);
+#endif
+#if defined(YP4_DEV) && !defined(BOOTLOADER)
+    yp4_boot_reason(false);     /* crashlog=1 set it */
 #endif
     sl6806_wdt_stop();   /* the ROM has no handler for its IRQ */
     REG(SL6806_SYST_CSR) = 0;
@@ -230,6 +270,7 @@ void sl6806_return_to_rom(void)
  * log where, then go back to the host; a release panics, so the player
  * says what happened and then starts again. The stacked frame is read as
  * it is: a fault from a broken stack may fault again here. */
+uint32_t sl6806_fault_regs[8] __attribute__((used));     /* r4-r11 */
 void __attribute__((naked)) sl6806_fault_entry(void)
 {
     __asm__ volatile (
@@ -238,7 +279,10 @@ void __attribute__((naked)) sl6806_fault_entry(void)
         "mrseq r0, msp\n"
         "mrsne r0, psp\n"
         "mov   r1, lr\n"
-        "b     sl6806_fault\n");
+        "ldr   r2, =sl6806_fault_regs\n"
+        "stmia r2, {r4-r11}\n"
+        "b     sl6806_fault\n"
+        ".ltorg\n");
 }
 
 void __attribute__((noreturn, used)) sl6806_fault(const uint32_t *frame,
@@ -253,6 +297,15 @@ void __attribute__((noreturn, used)) sl6806_fault(const uint32_t *frame,
                 (unsigned long)frame[5], (unsigned long)REG(SL6806_SCB_CFSR),
                 (unsigned long)REG(SL6806_SCB_HFSR), (unsigned long)REG(SL6806_SCB_MMFAR),
                 (unsigned long)REG(SL6806_SCB_BFAR), (unsigned long)exc_return);
+    const uint32_t *r = sl6806_fault_regs;
+    dev_log_raw("r0-r3 %08lx %08lx %08lx %08lx r12 %08lx psr %08lx sp %08lx",
+                (unsigned long)frame[0], (unsigned long)frame[1], (unsigned long)frame[2],
+                (unsigned long)frame[3], (unsigned long)frame[4], (unsigned long)frame[7],
+                (unsigned long)(frame + 8));
+    dev_log_raw("r4-r11 %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx",
+                (unsigned long)r[0], (unsigned long)r[1], (unsigned long)r[2],
+                (unsigned long)r[3], (unsigned long)r[4], (unsigned long)r[5],
+                (unsigned long)r[6], (unsigned long)r[7]);
     sl6806_return_to_rom();
 #else
     static bool again;

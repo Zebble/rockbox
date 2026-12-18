@@ -47,12 +47,12 @@
 - [ ] LCD: wait for the DMA on its IRQ (now polled), backlight PWM
 - [x] Software return to ROM USB (2026-12-14): drop SOFTCONN, ROM context, loop on the ROM probe 0x3cbec.
       3/3 returns, ~2 s. Strap-pad drive does NOT work (ROM re-muxes pad 1.9)
-- [ ] Return on a hang, untested (2026-12-17, dev-yp4.c): a reset during the host's run is seen at the
-      next boot ("Y4DR" in the run config word) and that boot goes back to ROM USB with the log; with
-      the tick alive but no thread running, hang_tick logs the thread and its pc 20 s after the
-      run's time and goes back. The first did NOT work for a real crash (terrario): the player came
-      up as a USB disk, the host got nothing. Not known: does SRAM survive that reset (try
-      hang=irqoff), or was it not the watchdog
+- [x] Crash return (2026-12-17, upstream's method): run option crashlog=1 sets boot reason 7 (PMU 0x14
+      bit 0 first, then 0x13 bits 1:0; cleared the other way round before any normal return, reboot
+      or power-off), so the watchdog's reset lands in the stock bootloader's USB download with SRAM
+      kept. There `init` must come first (`arb yp4 ram`, Rom.read_mem_init); then the log reads.
+      MEASURED: hang=irqoff came back with the whole log. A fault returns to ROM USB by itself.
+      Leaving the bootloader's mode with our launch payload did NOT work (USB gone, reset pin needed)
 - [ ] Main (apps) build from SRAM: fits? (1 MiB SRAM, no XIP setup yet)
 - [ ] Keys: ladder ADC (channels 0, 2, 3, 9) and M on pad 1.9
 - [ ] Webcam on the screen for the test loop; LCD scenario: framebuffer on camera matches readback
@@ -177,6 +177,16 @@
 - [ ] Terrario is out (SUBDIRS): in 2 of 4 runs after "New game" the player reset within 80 s, no log.
       Not it: stack (~1 KB), writes outside the world (fixed, clean under ASan on a PC with the
       game's own heap and drawing). Find it: it may be a fault other plugins can hit
+      2026-12-17, crashlog=1: caught once (1 of 2 runs): FAULT INVSTATE, pc = &player, lr 0xbc5d (ROM
+      ms delay). Read from SRAM: the main thread was in rb->yield() (switch_thread frame at 0x852008);
+      something jumped into the boot ROM's middle with that SP, and the ROM code popped six words
+      (r3-r8 of switch_thread's frame; r8 = &player) and returned to it. Thread records intact,
+      stacks not full, the plugin's code and rodata in SRAM identical to the file. So likely NOT the
+      game: an exception return or jump in the task switch. After a rebuild (fault handler logs
+      r4-r11, DWT trap: code in ROM below 0x20000 raises DebugMonitor), 0 crashes in 47 real runs
+      (trap on and off, 40-90 s, varied worlds): rarer with the new layout, not fixed. Watch
+      for faults with pc/lr in ROM elsewhere too
+
 - [ ] Pokitto data: the upstream repositories are not fetched here (pokitto/tools/fetch_upstream.sh), so
       darkritual, spacecab, abbaye, galaxyfighter, leword, roadtrip, scopa and stackshift lack
       pictures or levels (taken off the card) and nine more have no sound

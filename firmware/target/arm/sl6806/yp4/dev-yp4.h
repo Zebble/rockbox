@@ -14,7 +14,6 @@
 #define YP4_DEV_BLOCK_SIZE  0x00010000
 #define YP4_DEV_CFG         YP4_DEV_BLOCK
 #define YP4_DEV_CFG_MAGIC   0x43443459u     /* "Y4DC" */
-#define YP4_DEV_CFG_RUNNING 0x52443459u     /* "Y4DR": taken, the run is on */
 #define YP4_DEV_CFG_BYTES   0x400
 #define YP4_DEV_LOG         (YP4_DEV_BLOCK + YP4_DEV_CFG_BYTES)
 #define YP4_DEV_LOG_MAGIC   0x474c3459u     /* "Y4LG" */

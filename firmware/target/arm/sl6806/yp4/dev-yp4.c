@@ -55,13 +55,8 @@ void yp4_dev_init(void)
     if (CFG_MAGIC_WORD == YP4_DEV_CFG_MAGIC) {
         memcpy(config, CFG_TEXT, sizeof config - 1);
         config[sizeof config - 1] = '\0';
-        CFG_MAGIC_WORD = YP4_DEV_CFG_RUNNING;
-        have_config = true;
-    } else if (CFG_MAGIC_WORD == YP4_DEV_CFG_RUNNING) {
-        /* A reset in the middle of the host's run (the watchdog): go back
-         * to the host with the log, once the main build starts its watch */
         CFG_MAGIC_WORD = 0;
-        return_asked = true;
+        have_config = true;
     }
     /* A new header from the host (or none): a fresh ring. */
     if (h->magic != YP4_DEV_LOG_MAGIC || h->size != YP4_DEV_RING_BYTES) {
@@ -83,8 +78,6 @@ void yp4_dev_init(void)
             (unsigned long)h->boots, MODEL_NAME,
             have_config ? "from the host" : "none",
             seconds ? "after " : "never (0) ", seconds);
-    if (return_asked)
-        dev_log("the host's run ended in a reset");
 }
 
 bool yp4_dev_from_host(void)
